@@ -14,7 +14,7 @@ import { remarkRuby } from './src/lib/markdown/remark-ruby.ts';
 import { remarkSpoiler } from './src/lib/markdown/remark-spoiler.ts';
 import { remarkInlineEffects } from './src/lib/markdown/remark-inline-effects.ts';
 import { remarkQuiz } from './src/lib/markdown/remark-quiz.ts';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -28,7 +28,10 @@ import { fileURLToPath } from 'node:url';
  */
 const PUB = fileURLToPath(new URL('./public/', import.meta.url));
 const hasCubismCore = existsSync(`${PUB}models/live2dcubismcore.min.js`);
-const hasModel = existsSync(`${PUB}models/dafeiyu/大肥鱼.model3.json`);
+// 不写死文件名：目录里有任意 *.model3.json 就算有模型（公皮文件名与目录 id 常不一致）
+const MODEL_DIR = `${PUB}models/dafeiyu`;
+const hasModel =
+  existsSync(MODEL_DIR) && readdirSync(MODEL_DIR).some((f) => f.endsWith('.model3.json'));
 const LIVE2D_ENABLED = hasCubismCore && hasModel;
 
 if (!LIVE2D_ENABLED) {

@@ -56,12 +56,13 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
           <a
             class="m3-profile__link"
             href={s.url}
+            style={`--sc:${s.color};--icon:url('${s.icon}')`}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={s.label}
             title={s.label}
           >
-            <img src={s.icon} alt={s.label} width="20" height="20" loading="lazy" />
+            <span class="m3-profile__icon" aria-hidden="true"></span>
           </a>
         ))
       }

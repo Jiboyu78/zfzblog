@@ -1,14 +1,9 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
-const friends = [
-  { name: '小 A', url: 'https://example.com/a', desc: '图论选手，CF 2500', tags: ['OI', 'CF'] },
-  { name: '小 B', url: 'https://example.com/b', desc: '做 CV 的同学', tags: ['AI'] },
-  { name: '小 C', url: 'https://example.com/c', desc: '前端工程师，写 Vue 的', tags: ['前端'] },
-  { name: '小 D', url: 'https://example.com/d', desc: '区间 DP 专项', tags: ['OI'] },
-  { name: '小 E', url: 'https://example.com/e', desc: '写题解很细', tags: ['OI', '博客'] },
-  { name: '小 F', url: 'https://example.com/f', desc: '折腾 Live2D', tags: ['Live2D'] },
-];
+/** 友链数据：src/data/links/*.json（每条一个文件，字段见 src/content.config.ts 的 links 集合） */
+const friends = (await getCollection('links')).map(({ data }) => data);
 
 // 注意：直接把 JSON 写进 <code> 会被 Astro 当成表达式解析，用 set:html 注入
 const applyTemplate = `{
@@ -43,16 +38,15 @@ const applyTemplate = `{
         friends.map((f) => (
           <a href={f.url} target="_blank" rel="noopener" class="m3-card friend-card reveal">
             <div class="fc-top">
-              <span class="fc-avatar">{f.name.slice(-1)}</span>
+              {f.avatar ? (
+                <img class="fc-avatar" src={f.avatar} alt={`${f.name} 的图标`} width="44" height="44" loading="lazy" />
+              ) : (
+                <span class="fc-avatar">{f.name.slice(-1)}</span>
+              )}
               <div class="fc-info">
                 <div class="fc-name">{f.name}</div>
-                <div class="fc-desc">{f.desc}</div>
+                <div class="fc-desc">{f.description}</div>
               </div>
-            </div>
-            <div class="fc-tags">
-              {f.tags.map((t) => (
-                <span class="m3-tagbadge">#{t}</span>
-              ))}
             </div>
           </a>
         ))
@@ -105,6 +99,8 @@ const applyTemplate = `{
     color: var(--m3-on-tertiary-container);
     font: var(--m3-type-title-md);
     font-weight: 700;
+    object-fit: cover;
+    overflow: hidden;
   }
   .fc-info { min-width: 0; }
   .fc-name {
@@ -117,7 +113,6 @@ const applyTemplate = `{
     font: var(--m3-type-body-sm);
     line-height: 1.5;
   }
-  .fc-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
   .ap-code {
     margin: 0;

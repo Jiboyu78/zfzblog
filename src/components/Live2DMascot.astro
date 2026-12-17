@@ -12,7 +12,7 @@
  *    大多数站点根本没有它。与其在运行时反复请求一个 404，
  *    不如构建时直接探测 —— 缺资源就完全不发起 Live2D 请求，走静态立绘。
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { live2d as live2dConfig } from '@/config';
 
@@ -24,17 +24,32 @@ const PUB = join(process.cwd(), 'public') + '/';
 /** Cubism Core 运行时是否存在（需自行从官网 SDK 放置） */
 const hasCore = existsSync(`${PUB}models/live2dcubismcore.min.js`);
 
-/** 只保留模型描述文件真实存在的模型（file 与实际文件名一致，
-    缺省退回 ${id}.model3.json） */
-const models = live2dConfig.models.filter((m) => {
-  const file = (m as { file?: string }).file ?? `${m.id}.model3.json`;
-  const p = `${PUB}models/${m.id}/${file}`;
-  console.log('[l2d-debug]', JSON.stringify({ p, exists: existsSync(p), PUB }));
-  return existsSync(p);
-});
+/**
+ * 解析模型入口文件：配置里的 file 优先；不存在时退回目录里任意 *.model3.json。
+ * （公皮的实际文件名常与目录 id 不一致，CI 解压出来的层级也不固定，
+ *   写死文件名会让构建期探测失败、线上只剩静态立绘。）
+ */
+function resolveEntry(id: string, preferred?: string): string | null {
+  const dir = `${PUB}models/${id}`;
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir);
+  if (preferred && files.includes(preferred)) return preferred;
+  return files.find((f) => f.endsWith('.model3.json')) ?? null;
+}
+
+/** 只保留入口文件真实存在的模型，并把解析出的文件名带到运行时 */
+const models = live2dConfig.models
+  .map((m) => ({ ...m, file: resolveEntry(m.id, (m as { file?: string }).file) }))
+  .filter((m): m is (typeof live2dConfig.models)[number] & { file: string } => !!m.file);
 const defaultModel = live2dConfig.defaultModel;
 /** 没有 Core 或没有可用模型 → 纯静态立绘模式 */
 const live2dEnabled = hasCore && models.length > 0;
+
+/**
+ * 降级立绘：用大肥鱼模型预览图抠出来的透明底立绘（public/img/live2d-fallback.png）。
+ * 这样即使 WebGL 不可用 / 模型加载失败，露出来的也是大肥鱼本尊而不是线稿占位图。
+ */
+const fallbackSrc = '/img/live2d-fallback.png';
 
 const { w: width, h: height } = live2dConfig.size;
 ---
@@ -59,7 +74,7 @@ const { w: width, h: height } = live2dConfig.size;
   </div>
 
   {/* 静态降级立绘（WebGL 不可用 / 无 Cubism Core 时显示） */}
-  <img id="l2d-fallback" class="fallback-img" src="/img/live2d-fallback.svg" alt="看板娘" hidden={live2dEnabled} />
+  <img id="l2d-fallback" class="fallback-img" src={fallbackSrc} alt="看板娘" hidden={live2dEnabled} />
 </div>
 
 <!-- 唤回按钮（隐藏后出现） -->
@@ -131,15 +146,20 @@ const { w: width, h: height } = live2dConfig.size;
     position: absolute;
     top: 4px;
     left: 4px;
+    z-index: 2;
     display: flex;
     gap: 0.3rem;
-    opacity: 0;
+    /* 根节点是 pointer-events: none（不挡页面点击），这里必须显式放开，
+       否则 ✕ / ⇄ 永远点不到 —— 之前就是这个坑。 */
+    pointer-events: auto;
+    opacity: 0.35;
     transition: opacity 0.3s;
   }
-  .live2d-root:hover .controls { opacity: 1; }
+  .live2d-root:hover .controls,
+  .controls:focus-within { opacity: 1; }
   .ctl {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     display: grid;
     place-items: center;
     border-radius: var(--t-radius-sm);
@@ -148,6 +168,7 @@ const { w: width, h: height } = live2dConfig.size;
     color: var(--t-ink-mute);
     font-size: 1.1rem;
     cursor: pointer;
+    pointer-events: auto;
     transition: all 0.25s;
   }
   .ctl:hover { color: var(--t-primary); border-color: var(--t-primary); }
@@ -182,7 +203,7 @@ const { w: width, h: height } = live2dConfig.size;
   }
 
   @media (max-width: 640px) {
-    .live2d-root { width: 100px; height: 140px; right: 0.2rem; bottom: 13rem; }
+    .live2d-root { width: 160px; height: 220px; right: 0.2rem; bottom: 13rem; }
     .fallback-img { height: 80%; right: 0; }
     .bubble { max-width: 145px; font-size: 1.05rem; padding: 0.45rem 0.65rem; }
     .restore-btn { width: 2.6rem; height: 2.6rem; right: 0.6rem; bottom: 16.2rem; }
@@ -387,14 +408,14 @@ const { w: width, h: height } = live2dConfig.size;
         const url = `/models/${id}/${encodeURIComponent(file)}`;
         model = await Live2DModel.from(url, { autoInteract: true });
 
-        // 适配画布
-        const w = stage.clientWidth || 200;
-        const h = stage.clientHeight || 260;
-        const scale = (h / 2.2) / model.internalModel.width;
+        // 适配画布：按模型画布比例等比缩放，撑满挂件高度（宽高取小者，避免溢出）
+        const w = stage.clientWidth || width;
+        const h = stage.clientHeight || height;
+        const scale = Math.min(w / model.internalModel.width, h / model.internalModel.height);
         model.scale.set(scale);
         model.anchor.set(0.5, 1);
         model.x = w / 2;
-        model.y = h + 6;
+        model.y = h;
 
         app.stage.addChild(model);
 

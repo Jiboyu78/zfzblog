@@ -57,7 +57,7 @@ const showBanner = banner !== false;
 const bannerVariant = kind === 'home' ? 'hero' : 'compact';
 const bannerTitle = banner?.title ?? (kind === 'home' ? site.title : (title ?? site.title));
 const bannerSub = banner?.sub ?? (kind === 'home' ? site.description : description);
-const bannerImage = banner?.image ?? '/img/bg/hero-main.jpg';
+const bannerImage = banner?.image ?? (kind === 'home' ? '/img/bg/hero-home.jpg' : '/img/bg/hero-main.jpg');
 
 // ── 侧栏 ──
 const railMode = rail ?? (kind === 'home' || kind === 'list' || kind === 'post' ? 'both' : 'left');

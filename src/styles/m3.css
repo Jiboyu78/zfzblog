@@ -20,9 +20,9 @@
     --m3-rail-width: 264px;
     --m3-rail-width-right: 248px;
     --m3-gap: 16px;
-    /* 右下角固定着看板娘（宽 200 + 右边距 24）：视口不够宽时，
+    /* 右下角固定着看板娘（宽 300 + 右边距 24）：视口不够宽时，
        内容右侧让出一条它专属的通道，它永远不会压在卡片上。 */
-    --m3-mascot-lane: 232px;
+    --m3-mascot-lane: 332px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--m3-gap);
@@ -402,20 +402,36 @@
     gap: 8px;
     margin-top: 10px;
   }
+  /* 社交按钮：图标用各平台品牌色；悬停只换边框颜色（与页脚社交按钮一致），不铺底色 */
   .m3-profile__link {
     display: grid;
     place-items: center;
     width: 40px;
     height: 40px;
     border-radius: var(--m3-shape-full);
-    color: var(--m3-on-surface-variant);
-    transition: background-color 0.2s var(--t-ease), color 0.2s var(--t-ease);
+    border: 1px solid var(--m3-outline-variant);
+    color: var(--sc, var(--m3-on-surface-variant));
+    transition: border-color 0.25s var(--t-ease);
   }
   .m3-profile__link:hover {
-    color: var(--m3-on-surface);
-    background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
+    border-color: var(--sc, var(--m3-primary));
+  }
+  /* 暗色下把品牌色提亮，避免偏暗的品牌色融进背景 */
+  html.dark .m3-profile__link {
+    color: color-mix(in srgb, var(--sc, var(--m3-primary)) 60%, #ffffff);
+  }
+  html.dark .m3-profile__link:hover {
+    border-color: color-mix(in srgb, var(--sc, var(--m3-primary)) 60%, #ffffff);
   }
   .m3-profile__link img { width: 20px; height: 20px; }
+  /* 图标用 mask 上色：<img> 引入的 SVG 不继承页面 color，只有 mask 才能跟着品牌色走 */
+  .m3-profile__icon {
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+  }
 
   /* ── 小部件卡 ── */
   .m3-widget { padding: 16px 0; }
@@ -1194,7 +1210,7 @@
   }
   /* 页脚同样让出看板娘通道，页面滚到底时版权信息不会被它盖住 */
   @media (min-width: 1024px) and (max-width: 1887px) {
-    .m3-footer__inner { padding-right: var(--m3-mascot-lane, 232px); }
+    .m3-footer__inner { padding-right: var(--m3-mascot-lane, 332px); }
   }
 
   /* ── 悬浮操作（右下）：主操作 FAB + 次级图标按钮 ──

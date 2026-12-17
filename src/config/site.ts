@@ -80,11 +80,11 @@ export const social = {
  * 图标统一放在 public/img/icons/<key>.svg，social.svg 里渲染时按颜色填充。
  */
 export const socialIcons: Record<string, { color: string; icon: string }> = {
-  github: { color: '#181717', icon: '/img/icons/github.svg' },
+  github: { color: '#6e7480', icon: '/img/icons/github.svg' },
   zhihu: { color: '#0066ff', icon: '/img/icons/zhihu.svg' },
-  bilibili: { color: '#00a1d6', icon: '/img/icons/bilibili.svg' },
+  bilibili: { color: '#fb7299', icon: '/img/icons/bilibili.svg' },
   netease: { color: '#d43c33', icon: '/img/icons/netease.svg' },
-  email: { color: '#5a67d8', icon: '/img/icons/email.svg' },
+  email: { color: '#7cc7f2', icon: '/img/icons/email.svg' },
 } as const;
 
 /** 访客可见的社交键（首页 + 关于页 + 页脚用） */
@@ -172,7 +172,7 @@ export const live2d = {
   /** 挂件在屏幕上的边距（px） */
   offset: { x: 24, y: 24 },
   /** 挂件尺寸（px） */
-  size: { w: 200, h: 260 },
+  size: { w: 300, h: 400 },
   /** 是否可折叠 */
   collapsible: true,
 } as const;

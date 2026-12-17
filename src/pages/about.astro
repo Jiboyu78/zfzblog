@@ -30,12 +30,13 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
             <a
               href={s.url}
               class="ab-social"
+              style={`--sc:${s.color};--icon:url('${s.icon}')`}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={s.label}
               title={s.label}
             >
-              <img src={s.icon} alt={s.label} width="20" height="20" loading="lazy" />
+              <span class="ab-social__icon" aria-hidden="true"></span>
             </a>
           ))
         }
@@ -80,12 +81,29 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
 
 <style>
   .ab-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
     padding: 32px 24px;
     text-align: center;
+  }
+  /* 自我介绍卡片背景图 + 一层表面色蒙版，保证明暗两套文字都读得清 */
+  .ab-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--m3-surface-container-lowest) 70%, transparent),
+        color-mix(in srgb, var(--m3-surface-container-lowest) 86%, transparent)
+      ),
+      url('/img/about/card-bg.jpg') center / cover no-repeat;
   }
   .ab-avatar {
     width: 96px;
@@ -106,16 +124,33 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
     color: var(--m3-on-surface-variant);
   }
   .ab-socials { display: flex; gap: 8px; margin-top: 8px; }
+  /* 图标用各平台品牌色；悬停只换边框颜色（与页脚社交按钮一致），不铺底色 */
   .ab-social {
     display: grid;
     place-items: center;
     width: 40px;
     height: 40px;
     border-radius: var(--m3-shape-full);
-    transition: background-color 0.2s var(--t-ease);
+    border: 1px solid var(--m3-outline-variant);
+    color: var(--sc, var(--m3-on-surface-variant));
+    transition: border-color 0.25s var(--t-ease);
   }
   .ab-social:hover {
-    background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
+    border-color: var(--sc, var(--m3-primary));
+  }
+  :global(html.dark) .ab-social {
+    color: color-mix(in srgb, var(--sc, var(--m3-primary)) 60%, #ffffff);
+  }
+  :global(html.dark) .ab-social:hover {
+    border-color: color-mix(in srgb, var(--sc, var(--m3-primary)) 60%, #ffffff);
+  }
+  /* 图标用 mask 上色：<img> 引入的 SVG 不继承页面 color，只有 mask 才能跟着品牌色走 */
+  .ab-social__icon {
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
   }
 
   .ab-personas {

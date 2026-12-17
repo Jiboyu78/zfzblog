@@ -47,28 +47,42 @@ jobs:
           set -e
           mkdir -p public/models/dafeiyu
           URL="https://github.com/Jiboyu78/zfzblog/releases/download/live2d-assets/dafeiyu.zip"
-          if ! curl -sfL "$URL" -o /tmp/model.zip; then
-            echo "::warning::模型下载失败，回退到静态立绘。"
+          if ! curl -sfL --retry 3 --retry-delay 2 "$URL" -o /tmp/model.zip; then
+            echo "::error title=Live2D 模型缺失::模型下载失败，站点将回退到静态立绘（大肥鱼透明底 PNG）。"
             exit 0
           fi
+          rm -rf /tmp/l2d && mkdir -p /tmp/l2d
           unzip -q /tmp/model.zip -d /tmp/l2d
-          # 兼容 zip 内多一层目录（dafeiyu/）或直接铺平
-          if [ -d /tmp/l2d/dafeiyu ]; then
-            cp -R /tmp/l2d/dafeiyu/* public/models/dafeiyu/
-          elif [ -d /tmp/l2d/DeepSeek ]; then
-            cp -R /tmp/l2d/DeepSeek/* public/models/dafeiyu/
-          else
-            cp -R /tmp/l2d/* public/models/dafeiyu/
+          # 不假设压缩包结构：找到 *.model3.json 所在目录，把那一层整体铺平到
+          # public/models/dafeiyu/（之前按固定目录名判断，zip 多包一层就会放错位置，
+          # 构建期探测不到模型 → 线上只剩占位立绘）。
+          ENTRY="$(find /tmp/l2d -name '*.model3.json' | head -n 1)"
+          if [ -z "$ENTRY" ]; then
+            echo "::error title=Live2D 模型损坏::压缩包里没有 model3.json，站点将回退到静态立绘。"
+            exit 0
           fi
+          SRC="$(dirname "$ENTRY")"
+          cp -R "$SRC"/. public/models/dafeiyu/
           echo "模型已就位: $(du -sh public/models/dafeiyu | cut -f1)"
+          ls public/models/dafeiyu
 
       - name: 下载 Cubism Core 运行时
         run: |
           # Cubism Core 是 Live2D Inc. 专有软件，官方禁止再分发，
           # 因此每次构建从官方公开端点现取。
-          curl -sL "https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js" \
-            -o public/models/live2dcubismcore.min.js
-          echo "Cubism Core 已下载"
+          if ! curl -sfL --retry 3 --retry-delay 2 \
+            "https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js" \
+            -o public/models/live2dcubismcore.min.js; then
+            echo "::error title=Cubism Core 缺失::下载失败，站点将回退到静态立绘。"
+            rm -f public/models/live2dcubismcore.min.js
+            exit 0
+          fi
+          if ! grep -q "Live2DCubismCore" public/models/live2dcubismcore.min.js; then
+            echo "::error title=Cubism Core 损坏::下载到的不是 Cubism Core 脚本，站点将回退到静态立绘。"
+            rm -f public/models/live2dcubismcore.min.js
+            exit 0
+          fi
+          echo "Cubism Core 已下载 ($(du -h public/models/live2dcubismcore.min.js | cut -f1))"
 
       - name: Build (Astro + OG + Pagefind)
         run: npm run build
