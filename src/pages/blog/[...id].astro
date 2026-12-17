@@ -267,15 +267,16 @@ const related = [...simPosts, ...tagRelated]
     targets.forEach((t) => io.observe(t));
   }
 
-  // 复制链接
+  // 复制链接（文案跟随 <html lang>，英文版里显示英文）
   document.getElementById('copy-link')?.addEventListener('click', async () => {
     const btn = document.getElementById('copy-link')!;
     const original = btn.textContent;
+    const en = document.documentElement.lang === 'en';
     try {
       await navigator.clipboard.writeText(location.href);
-      btn.textContent = '✓ 已复制';
+      btn.textContent = en ? '✓ Copied' : '✓ 已复制';
     } catch {
-      btn.textContent = '✗ 复制失败';
+      btn.textContent = en ? '✗ Copy failed' : '✗ 复制失败';
     }
     setTimeout(() => (btn.textContent = original), 1800);
   });

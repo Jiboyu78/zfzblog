@@ -24,6 +24,10 @@ const visibleNav = nav.filter((item) => {
 const latest = (await getCollection('blog', ({ data }) => !data.draft))
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
   .slice(0, 3);
+
+// 英文版入口：构建后由 scripts/translate-en.mjs 把每个页面翻译一份到 /en/。
+// 写作室 / 后台没有英文版，这里就不给入口，避免点进去 404。
+const showLang = !pathname.startsWith('/write') && !pathname.startsWith('/admin');
 ---
 
 <header class="m3-topbar no-print" id="site-header">
@@ -66,6 +70,20 @@ const latest = (await getCollection('blog', ({ data }) => !data.draft))
     <span class="m3-topbar__spacer"></span>
 
     <div class="m3-topbar__actions">
+      {
+        showLang && (
+          <a
+            class="m3-iconbtn m3-langbtn"
+            id="lang-toggle"
+            href={`/en${pathname}`}
+            data-no-translate
+            title="切换到英文版"
+            aria-label="切换到英文版"
+          >
+            EN
+          </a>
+        )
+      }
       {
         features.themeToggle && (
           <button class="m3-iconbtn" id="theme-toggle" aria-label="切换明暗" title="切换明暗">
@@ -131,6 +149,14 @@ const latest = (await getCollection('blog', ({ data }) => !data.draft))
   .m3-icon-sun { display: none; }
   :global(html.dark) .m3-icon-sun { display: block; }
   :global(html.dark) .m3-icon-moon { display: none; }
+
+  /* 中 / 英切换：图标按钮里放两个字母，英文版里由翻译脚本改成「中文」 */
+  .m3-langbtn {
+    font: var(--m3-type-label-lg);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
 </style>
 
 <script>

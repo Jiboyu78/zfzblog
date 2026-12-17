@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "npm run generate && astro build && npm run og && npm run pagefind",
+    "build": "npm run generate && astro build && npm run og && npm run translate && npm run pagefind",
     "generate": "npm run generate:summaries && npm run generate:similarities",
     "generate:summaries": "node scripts/generate-summaries.mjs",
     "generate:similarities": "node scripts/generate-similarities.mjs",
+    "translate": "node scripts/translate-en.mjs",
     "editor": "vite build --config vite.editor.config.mjs",
     "prebuild": "test -f public/editor/editor.js || npm run editor",
     "preview": "astro preview",

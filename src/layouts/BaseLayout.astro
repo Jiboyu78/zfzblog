@@ -234,6 +234,9 @@ const shellClass = showRightRail
       document.querySelectorAll('[data-count]').forEach((el) => numObserver.observe(el));
 
       // 3. 代码块工具栏（语言标签 + 复制 + 全屏），全站统一注入
+      //    文案跟随 <html lang>：英文版（scripts/translate-en.mjs 产出）里显示英文
+      const CT_EN = document.documentElement.lang === 'en';
+      const CT_COPY = CT_EN ? 'Copy' : '复制';
       document.querySelectorAll<HTMLElement>('main pre').forEach((pre) => {
         if (pre.querySelector('.code-toolbar')) return;
         const code = pre.querySelector('code');
@@ -250,18 +253,18 @@ const shellClass = showRightRail
         bar.className = 'code-toolbar';
         bar.innerHTML =
           `<span class="ct-lang">${lang}</span>` +
-          `<button type="button" class="ct-btn" data-act="copy">复制</button>` +
-          `<button type="button" class="ct-btn" data-act="fullscreen">全屏</button>`;
+          `<button type="button" class="ct-btn" data-act="copy">${CT_COPY}</button>` +
+          `<button type="button" class="ct-btn" data-act="fullscreen">${CT_EN ? 'Fullscreen' : '全屏'}</button>`;
         pre.prepend(bar);
         bar.querySelector('[data-act="copy"]')?.addEventListener('click', async (e) => {
           const btn = e.currentTarget as HTMLButtonElement;
           try {
             await navigator.clipboard.writeText(code?.innerText ?? pre.innerText);
-            btn.textContent = '已复制';
+            btn.textContent = CT_EN ? 'Copied' : '已复制';
           } catch {
-            btn.textContent = '失败';
+            btn.textContent = CT_EN ? 'Failed' : '失败';
           }
-          setTimeout(() => (btn.textContent = '复制'), 1600);
+          setTimeout(() => (btn.textContent = CT_COPY), 1600);
         });
         bar.querySelector('[data-act="fullscreen"]')?.addEventListener('click', () => {
           pre.classList.toggle('is-fullscreen');

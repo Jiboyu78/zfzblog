@@ -234,26 +234,52 @@ const { w: width, h: height } = live2dConfig.size;
   const fallback = document.getElementById('l2d-fallback') as HTMLImageElement;
   const restore = document.getElementById('live2d-restore') as HTMLButtonElement;
 
-  const TIPS = [
-    '今天也要好好写代码呀！',
-    '要不要看看我新写的题解？',
-    '滚动页面向下试试看~',
-    '按 ⌘K 可以全文搜索哦',
-    '这篇的推导有点绕，慢慢来',
-    '喝水了没？休息一下吧',
-    '算法题千奇百怪，多刷多总结',
-    '试试右下角切换动效强度',
-    '我也是 Live2D，不是真的小猫',
-  ];
+  // 英文版（scripts/translate-en.mjs 产出，<html lang="en">）里用英文台词
+  const IS_EN = document.documentElement.lang === 'en';
 
-  const GREETINGS = [
-    { max: 6, text: '这么早？肝题要注意身体' },
-    { max: 11, text: '上午好，今天状态不错吧' },
-    { max: 14, text: '中午了，记得吃饭' },
-    { max: 18, text: '下午茶时间到' },
-    { max: 23, text: '晚上好，来刷题吗' },
-    { max: 24, text: '夜深了，别熬太晚' },
-  ];
+  const TIPS = IS_EN
+    ? [
+        'Keep coding — you got this!',
+        'Want to check out my latest write-up?',
+        'Try scrolling down a bit~',
+        'Press ⌘K for full-text search',
+        'This derivation is tricky. Take your time.',
+        'Had some water? Time for a break.',
+        'Problems come in all shapes — practice and summarize.',
+        'Try the motion toggle in the bottom right.',
+        "I'm Live2D, not a real kitten.",
+      ]
+    : [
+        '今天也要好好写代码呀！',
+        '要不要看看我新写的题解？',
+        '滚动页面向下试试看~',
+        '按 ⌘K 可以全文搜索哦',
+        '这篇的推导有点绕，慢慢来',
+        '喝水了没？休息一下吧',
+        '算法题千奇百怪，多刷多总结',
+        '试试右下角切换动效强度',
+        '我也是 Live2D，不是真的小猫',
+      ];
+
+  const GREETINGS = IS_EN
+    ? [
+        { max: 6, text: 'Up this early? Take care of yourself.' },
+        { max: 11, text: 'Good morning — feeling sharp today?' },
+        { max: 14, text: "It's noon. Don't skip lunch." },
+        { max: 18, text: 'Afternoon tea time.' },
+        { max: 23, text: 'Good evening — ready to solve some problems?' },
+        { max: 24, text: "It's late. Don't stay up too long." },
+      ]
+    : [
+        { max: 6, text: '这么早？肝题要注意身体' },
+        { max: 11, text: '上午好，今天状态不错吧' },
+        { max: 14, text: '中午了，记得吃饭' },
+        { max: 18, text: '下午茶时间到' },
+        { max: 23, text: '晚上好，来刷题吗' },
+        { max: 24, text: '夜深了，别熬太晚' },
+      ];
+  const WELCOME_BACK = IS_EN ? 'Welcome back!' : '欢迎回来';
+  const IM_BACK = IS_EN ? "I'm back!" : '我回来啦！';
 
   let bubbleTimer = 0;
   function say(text: string, ms = 3200) {
@@ -267,7 +293,7 @@ const { w: width, h: height } = live2dConfig.size;
   function greet() {
     const h = new Date().getHours();
     const g = GREETINGS.find((x) => h < x.max);
-    say(g ? g.text : '欢迎回来');
+    say(g ? g.text : WELCOME_BACK);
   }
 
   // ── WebGL 能力检测 ────────────────────────────────────────
@@ -293,7 +319,7 @@ const { w: width, h: height } = live2dConfig.size;
       rootEl.classList.remove('is-hidden');
       restore.hidden = true;
       localStorage.setItem('l2d-hidden', '0');
-      say('我回来啦！');
+      say(IM_BACK);
     });
     if (localStorage.getItem('l2d-hidden') === '1') {
       rootEl.classList.add('is-hidden');
