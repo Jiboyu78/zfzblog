@@ -1,131 +1,53 @@
 ---
 /**
- * 右下角悬浮工具组 —— koharu 风格
- * 依次：回到顶部 / 动效档位设置 / Live2D 开关
+ * 右下角悬浮操作
+ *   - 主操作：回到顶部（M3 FAB：56dp / 16dp 圆角 / primary-container）
+ *   - 次级：看板娘开关、动效档位（40dp 圆形图标按钮）
+ * 动效档位面板是一个 M3 菜单浮层，脚本逻辑与旧版保持一致。
  */
 import { features } from '@/config';
 ---
 
-<div class="float-group no-print" id="float-group">
-  <button class="float-btn" id="btn-top" aria-label="回到顶部" title="回到顶部">
-    <span class="fb-icon fb-top" aria-hidden="true"></span>
+<div class="m3-fabs no-print" id="float-group">
+  <button class="m3-fab" id="btn-top" aria-label="回到顶部" title="回到顶部">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
   </button>
 
   {
     features.live2d && (
-      <button class="float-btn" id="btn-live2d" aria-label="切换看板娘" title="切换看板娘">
-        <span class="fb-icon fb-mascot" aria-hidden="true"></span>
+      <button class="m3-fab m3-fab--small" id="btn-live2d" aria-label="切换看板娘" title="切换看板娘">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l1.9 4.6L18 8l-3 3.4 1 4.8-4-2.4-4 2.4 1-4.8L6 8l4.1-.4z" />
+        </svg>
       </button>
     )
   }
 
-  <button class="float-btn" id="btn-motion" aria-label="动效设置" title="动效强度">
-    <span class="fb-icon fb-motion" aria-hidden="true"></span>
+  <button class="m3-fab m3-fab--small" id="btn-motion" aria-label="动效设置" title="动效强度">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 12h4l2-7 4 14 2-7h6" />
+    </svg>
   </button>
 </div>
 
 <!-- 动效档位面板 -->
-<div class="motion-panel no-print" id="motion-panel" hidden>
-  <div class="mp-title">动效强度</div>
-  <button class="mp-item" data-motion="lively">
-    <span class="mp-name">灵动</span>
-    <span class="mp-desc">入场编排 · 滚动浮现 · 花瓣</span>
+<div class="m3-menu no-print" id="motion-panel" hidden>
+  <div class="m3-menu__title">动效强度</div>
+  <button class="m3-menu__item mp-item" data-motion="lively">
+    <span class="m3-menu__name">灵动</span>
+    <span class="m3-menu__desc">入场编排 · 滚动浮现 · 花瓣</span>
   </button>
-  <button class="mp-item" data-motion="subtle">
-    <span class="mp-name">克制</span>
-    <span class="mp-desc">保留过渡，正文不浮现</span>
+  <button class="m3-menu__item mp-item" data-motion="subtle">
+    <span class="m3-menu__name">克制</span>
+    <span class="m3-menu__desc">保留过渡，正文不浮现</span>
   </button>
-  <button class="mp-item" data-motion="reduced">
-    <span class="mp-name">减弱</span>
-    <span class="mp-desc">仅保留必要交互反馈</span>
+  <button class="m3-menu__item mp-item" data-motion="reduced">
+    <span class="m3-menu__name">减弱</span>
+    <span class="m3-menu__desc">仅保留必要交互反馈</span>
   </button>
 </div>
-
-<style>
-  .fb-icon {
-    width: 1.7rem;
-    height: 1.7rem;
-    display: block;
-    background: currentColor;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-size: contain;
-    mask-size: contain;
-  }
-  .fb-top {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
-  }
-  .fb-mascot {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 4.6L18 8l-3 3.4 1 4.8-4-2.4-4 2.4 1-4.8L6 8l4.1-.4z'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 4.6L18 8l-3 3.4 1 4.8-4-2.4-4 2.4 1-4.8L6 8l4.1-.4z'/%3E%3C/svg%3E");
-  }
-  .fb-motion {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 12h4l2-7 4 14 2-7h6'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 12h4l2-7 4 14 2-7h6'/%3E%3C/svg%3E");
-  }
-
-  /* 动效面板 */
-  .motion-panel {
-    position: fixed;
-    right: 1.6rem;
-    bottom: 13rem;
-    z-index: 61;
-    width: 17rem;
-    padding: 1rem;
-    background: var(--t-bg-card);
-    border: 1px solid var(--t-line);
-    border-radius: var(--t-radius-lg);
-    box-shadow: var(--t-shadow-float);
-    animation: mpIn 0.25s var(--t-ease);
-  }
-  .motion-panel[hidden] { display: none; }
-  @keyframes mpIn {
-    from { opacity: 0; transform: translateY(10px) scale(0.96); }
-    to { opacity: 1; transform: none; }
-  }
-  .mp-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--t-ink-strong);
-    padding: 0 0.4rem 0.7rem;
-    margin-bottom: 0.5rem;
-    border-bottom: 1px solid var(--t-line);
-  }
-  .mp-item {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 0.6rem 0.7rem;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--t-radius-md);
-    transition: all 0.2s;
-  }
-  .mp-item:hover {
-    background: color-mix(in srgb, var(--t-primary) 8%, transparent);
-    border-color: color-mix(in srgb, var(--t-primary) 25%, transparent);
-  }
-  .mp-item.is-active {
-    background: color-mix(in srgb, var(--t-primary) 12%, transparent);
-    border-color: var(--t-primary);
-  }
-  .mp-name {
-    display: block;
-    font-size: 1.3rem;
-    font-weight: 500;
-    color: var(--t-ink-strong);
-  }
-  .mp-item.is-active .mp-name { color: var(--t-primary); }
-  .mp-desc {
-    display: block;
-    font-size: 1.12rem;
-    color: var(--t-ink-mute);
-    margin-top: 0.15rem;
-  }
-</style>
 
 <script>
   // 回到顶部
@@ -153,7 +75,6 @@ import { features } from '@/config';
       //    Live2DMascot 停启 ticker
       window.dispatchEvent(new CustomEvent('motion-change', { detail: { level } }));
       // 3. Live2D 联动：reduced 档停 ticker，其余档恢复
-      //    （直接操作 __l2dApp，避免跨组件脚本耦合）
       const l2dApp = (window as unknown as { __l2dApp?: { ticker?: { stop(): void; start(): void } } }).__l2dApp;
       if (l2dApp?.ticker) {
         if (level === 'reduced') l2dApp.ticker.stop();

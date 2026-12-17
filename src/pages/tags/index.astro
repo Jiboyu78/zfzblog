@@ -6,16 +6,19 @@ import TagCloud from '../../components/TagCloud.astro';
 const posts = await getCollection('blog', ({ data }) => !data.draft);
 const tagMap = new Map<string, number>();
 posts.forEach((p) => p.data.tags.forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
-const tags = [...tagMap.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+const tags = [...tagMap.entries()]
+  .map(([name, count]) => ({ name, count }))
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 ---
 
-<BaseLayout title="标签" kind="list">
-  <header class="page-head">
-    <h1 class="page-title">标签</h1>
-    <p class="page-sub">共 {tags.length} 个标签</p>
-  </header>
-
-  <div class="list-wrap reveal">
-    <TagCloud tags={tags} />
+<BaseLayout title="标签" description={`共 ${tags.length} 个标签`} kind="list">
+  <div class="m3-card m3-widget">
+    <h2 class="m3-widget__head">
+      <span class="m3-accent-bar" aria-hidden="true"></span>
+      全部标签
+    </h2>
+    <div class="m3-widget__body">
+      {tags.length > 0 ? <TagCloud tags={tags} /> : <p class="m3-empty">还没有标签。</p>}
+    </div>
   </div>
 </BaseLayout>

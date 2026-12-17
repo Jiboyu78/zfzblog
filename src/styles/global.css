@@ -182,6 +182,13 @@
 
 /* ============================================================
    组件层 —— 布局骨架
+
+   ⚠️ 弃用说明（2026-12 主题改造）：
+   下面这一整段是旧版视觉组件（.container-page / .card / .post-card / .site-header /
+   .nav-link / .btn / .tag / .cat-nav / .page-head …）。
+   新主题已改用 src/styles/m3.css 里的 .m3-* 组件（三栏骨架 + 色阶表面）。
+   这里刻意保留、暂不删除：并行开发中的页面可能还在引用这些类名，删掉会打断对方。
+   新页面请一律使用 .m3-*，不要再用这里的类。
    ============================================================ */
 @layer components {
   /* 页面容器 —— koharu 风格最大宽度 */
@@ -697,7 +704,7 @@
   /* 动效档位：减弱 —— 关闭装饰性动效 */
   html[data-motion='reduced'] .reveal { opacity: 1; transform: none; }
   html[data-motion='reduced'] .petal-layer,
-  html[data-motion='reduced'] .scroll-progress { display: none; }
+  html[data-motion='reduced'] .m3-progress { display: none; }
   html[data-motion='reduced'] * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

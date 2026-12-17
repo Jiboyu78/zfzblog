@@ -1,16 +1,16 @@
 ---
 /**
- * 顶部滚动进度条 —— 3px 渐变条
+ * 顶部阅读进度（M3 线性进度指示器：4px、主色）
  *
  * 设计要点：
  * 1. 用 transform: scaleX() 驱动，只触发 compositing，不触发 layout。
  * 2. scroll 事件用 rAF 节流，每帧最多更新一次。
- * 3. reduced 档位下隐藏（CSS：html[data-motion='reduced'] .scroll-progress）。
+ * 3. reduced 档位下隐藏（CSS：html[data-motion='reduced'] .m3-progress）。
  */
 ---
 
-<div class="scroll-progress no-print" id="scroll-progress" aria-hidden="true">
-  <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
+<div class="m3-progress no-print" id="scroll-progress" aria-hidden="true">
+  <div class="m3-progress__bar" id="scroll-progress-bar"></div>
 </div>
 
 <script>

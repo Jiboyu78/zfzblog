@@ -1,0 +1,59 @@
+---
+/**
+ * 左栏：名片 + 分类 + 标签。
+ * 数据在构建期一次性统计，所有页面共用同一套左栏（列表页与文章页骨架一致）。
+ */
+import { getCollection } from 'astro:content';
+import { activeCategories } from '@/config';
+import ProfileCard from './ProfileCard.astro';
+import Widget from './Widget.astro';
+
+const posts = await getCollection('blog', ({ data }) => !data.draft);
+
+const catCount = new Map<string, number>();
+const tagCount = new Map<string, number>();
+for (const p of posts) {
+  catCount.set(p.data.category, (catCount.get(p.data.category) ?? 0) + 1);
+  for (const t of p.data.tags) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+}
+
+const cats = activeCategories(posts).map((name) => ({
+  name,
+  count: catCount.get(name) ?? 0,
+}));
+
+const tags = [...tagCount.entries()]
+  .map(([name, count]) => ({ name, count }))
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+const stats = { posts: posts.length, tags: tags.length, categories: cats.length };
+---
+
+<ProfileCard stats={stats} />
+
+<Widget title="分类">
+  <div class="m3-catlist">
+    {
+      cats.map((c) => (
+        <a class="m3-catrow" href={`/archive/${c.name}/`}>
+          <span class="m3-catrow__name">{c.name}</span>
+          <span class="m3-catrow__count">{c.count}</span>
+        </a>
+      ))
+    }
+  </div>
+</Widget>
+
+{
+  tags.length > 0 && (
+    <Widget title="标签" more={{ href: '/tags/', label: '全部' }}>
+      <div class="m3-chips">
+        {tags.slice(0, 16).map((t) => (
+          <a class="m3-chip" href={`/tags/${encodeURIComponent(t.name)}/`}>
+            #{t.name}
+          </a>
+        ))}
+      </div>
+    </Widget>
+  )
+}

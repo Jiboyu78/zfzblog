@@ -1,186 +1,76 @@
 ---
 /**
- * 文章卡片 —— koharu 式图文交替大卡
- * 左图右文 / 右图左文 交替（由列表中的序号决定）
+ * 文章卡片（参考 Shirone 的 PostCard 解剖）
+ *
+ *   ┌──────────────────────────────────────────────┬───────────┐
+ *   │ ▌[置顶] 标题                        ›        │           │
+ *   │ [📅 日期] [📁 分类] [📄 字数] [⏱ 分钟]       │   封面    │
+ *   │ 摘要（两行）                                  │  228px    │
+ *   │ #标签 #标签                                  │           │
+ *   └──────────────────────────────────────────────┴───────────┘
+ *
+ * 整张卡可点（标题是主链接，封面是次链接，tabindex=-1 不重复聚焦）。
  */
 import type { CollectionEntry } from 'astro:content';
 import { resolveCover } from '@/lib/gallery';
+import PostMeta from './PostMeta.astro';
 
 interface Props {
   post: CollectionEntry<'blog'>;
-  /** 在列表中的序号，用于决定图文是否反转 */
+  /** 兼容旧调用方：列表序号与紧凑形态在新卡片里不再影响布局 */
   index?: number;
-  /** 是否反转图文位置 */
-  reversed?: boolean;
-  /** 无图时是否显示占位 */
   compact?: boolean;
 }
 
-const { post, index = 0, reversed, compact = false } = Astro.props;
-
+const { post } = Astro.props;
 const d = post.data;
-// 显式 cover 优先于 heroImage（schema 注释：cover 优先于图库随机）
+
 const cover = resolveCover(post.id, d.cover ?? d.heroImage);
-const isReversed = reversed ?? index % 2 === 1;
 
-const dateStr = d.pubDate.toLocaleDateString('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/** 阅读时长 / 字数 / AI 标签 —— 统一从 src/lib/readtime.ts 计算；
-    AI 标签为 frontmatter 手动标注（aiTag），不再按正文自动判断 */
-import { readMinutes, wordCount, aiTagInfo, aiIcons } from '@/lib/readtime';
-const raw = post.body ?? '';
-const minutes = readMinutes(raw);
-const words = wordCount(raw);
-const ai = aiTagInfo(d.aiTag);
+const href = `/blog/${post.id}/`;
 ---
 
-<article class={`post-card reveal ${isReversed ? 'is-reversed' : ''} ${compact ? 'is-compact' : ''} ${cover ? '' : 'no-cover'}`}>
+<article class={`m3-postcard reveal ${cover ? '' : 'm3-postcard--nocover'}`}>
+  <div class="m3-postcard__body">
+    <a href={href} class="m3-postcard__title">
+      <span class="m3-accent-bar m3-accent-bar--medium" aria-hidden="true"></span>
+      {
+        d.featured && (
+          <span class="m3-postcard__pin" title="置顶推荐">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+            </svg>
+          </span>
+        )
+      }
+      <span class="m3-postcard__title-text">{d.title}</span>
+      <svg class="m3-postcard__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </a>
+
+    <PostMeta post={post} />
+
+    {d.description && <p class="m3-postcard__desc">{d.description}</p>}
+
+    {
+      d.tags.length > 0 && (
+        <div class="m3-postcard__tags">
+          {d.tags.slice(0, 5).map((t) => (
+            <a href={`/tags/${encodeURIComponent(t)}/`} class="m3-tagbadge">
+              #{t}
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </div>
+
   {
-    cover ? (
-      <a href={`/blog/${post.id}/`} class="pc-media" tabindex="-1" aria-hidden="true">
+    cover && (
+      <a href={href} class="m3-postcard__cover" tabindex="-1" aria-hidden="true">
         <img src={cover} alt="" loading="lazy" decoding="async" />
-      </a>
-    ) : (
-      <a href={`/blog/${post.id}/`} class="pc-media pc-media-ph" tabindex="-1" aria-hidden="true">
-        <span class="ph-glyph">{d.category.slice(0, 2)}</span>
       </a>
     )
   }
-
-  <div class="pc-body">
-    <div class="pc-head">
-      <a href={`/archive/${d.category}/`} class="pc-cat">{d.category}</a>
-      {d.featured && <span class="pc-featured">✦ 推荐</span>}
-      <span class={`pc-ai ai-${ai.level}`} title={ai.label}>
-        <span class="ai-icon" set:html={aiIcons[ai.icon]} />
-        <span class="ai-label">{ai.label}</span>
-      </span>
-      <span class="pc-date">{dateStr}</span>
-    </div>
-
-    <h3 class="pc-title">
-      <a href={`/blog/${post.id}/`}>{d.title}</a>
-    </h3>
-
-    {d.description && <p class="pc-desc">{d.description}</p>}
-
-    <div class="pc-foot">
-      <div class="pc-tags">
-        {d.tags.slice(0, 4).map((t) => <a href={`/tags/${t}/`} class="tag">#{t}</a>)}
-      </div>
-      <span class="pc-time">{words.toLocaleString()} 字 · {minutes} 分钟</span>
-    </div>
-  </div>
 </article>
-
-<style>
-  .pc-media {
-    position: relative;
-    display: block;
-    min-height: 15rem;
-    height: 100%;
-    border-radius: var(--t-radius-md);
-    overflow: hidden;
-    background: var(--t-bg-soft);
-  }
-  .pc-media img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.6s var(--t-ease);
-  }
-  .post-card:hover .pc-media img { transform: scale(1.06); }
-
-  /* 无封面时的渐变占位，保证图文网格不被破坏 */
-  .pc-media-ph {
-    display: grid;
-    place-items: center;
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--t-primary) 16%, var(--t-bg-soft)),
-      color-mix(in srgb, var(--t-accent-alt) 16%, var(--t-bg-soft))
-    );
-  }
-  .ph-glyph {
-    position: relative;
-    z-index: 1;
-    font-size: 3.4rem;
-    font-weight: 700;
-    color: color-mix(in srgb, var(--t-primary) 55%, transparent);
-    letter-spacing: -1px;
-    user-select: none;
-  }
-
-  .pc-head {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.7rem;
-    font-size: 1.25rem;
-    color: var(--t-ink-mute);
-  }
-  .pc-featured {
-    color: var(--t-accent);
-    font-weight: 700;
-  }
-  .pc-date { margin-left: auto; }
-
-  .pc-title {
-    font-size: 1.95rem;
-    font-weight: 700;
-    line-height: 1.45;
-    margin: 0 0 0.6rem;
-    color: var(--t-ink-strong);
-    transition: color 0.25s;
-  }
-  .pc-title a { color: inherit; }
-  .post-card:hover .pc-title { color: var(--t-primary); }
-
-  .pc-desc {
-    font-size: 1.32rem;
-    line-height: 1.75;
-    color: var(--t-ink-mute);
-    margin: 0 0 1rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .pc-foot {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    padding-top: 0.9rem;
-    border-top: 1px dashed var(--t-line);
-  }
-  .pc-tags { display: flex; flex-wrap: wrap; gap: 0.45rem; }
-  .pc-time { font-size: 1.2rem; color: var(--t-ink-mute); white-space: nowrap; }
-  .pc-ai {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 1.1rem;
-    font-family: var(--t-font-mono);
-    white-space: nowrap;
-  }
-  .pc-ai .ai-icon { display: inline-flex; width: 0.9em; height: 0.9em; }
-  .pc-ai .ai-icon svg { width: 100%; height: 100%; }
-  .pc-ai.ai-human { color: var(--t-ink-mute); }
-  .pc-ai.ai-co { color: var(--t-accent); }
-  .pc-ai.ai-ai { color: var(--t-primary); }
-
-  /* 无图时的紧凑形态 */
-  .is-compact .pc-body { grid-column: 1 / -1; }
-</style>

@@ -350,6 +350,9 @@ const { w: width, h: height } = live2dConfig.size;
             width: stage.clientWidth || 200,
             height: stage.clientHeight || 260,
             backgroundAlpha: 0,
+            // 模型贴图的透明区带白 RGB，按预乘 alpha 合成会整块渗出白底；
+            // 告诉合成器按直通 alpha 处理，透明区（alpha=0）就不会被算成白色。
+            premultipliedAlpha: false,
             antialias: true,
             resolution: Math.min(window.devicePixelRatio || 1, 2),
             autoDensity: true,

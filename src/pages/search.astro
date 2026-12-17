@@ -2,69 +2,98 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="搜索" kind="list">
-  <header class="page-head">
-    <h1 class="page-title">全文搜索</h1>
-    <p class="page-sub">按 <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> 随时唤起快捷搜索</p>
-  </header>
-
-  <div class="list-wrap">
-    <div class="sp-box">
-      <div class="sp-input-wrap">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" stroke-linecap="round" />
-        </svg>
-        <input
-          type="search"
-          id="sp-input"
-          placeholder="搜索文章标题、标签、正文…"
-          autocomplete="off"
-          aria-label="搜索"
-        />
-      </div>
-      <div id="sp-results" class="sp-results">
-        <p class="sp-hint">输入关键词开始搜索</p>
-      </div>
+<BaseLayout
+  title="搜索"
+  description="按 ⌘K / Ctrl+K 随时唤起快捷搜索"
+  kind="list"
+  banner={false}
+  rail="none"
+>
+  <div class="m3-card sp-box">
+    <div class="sp-input-wrap">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        id="sp-input"
+        placeholder="搜索文章标题、标签、正文…"
+        autocomplete="off"
+        aria-label="搜索"
+      />
+    </div>
+    <div id="sp-results" class="sp-results">
+      <p class="sp-hint">输入关键词开始搜索</p>
     </div>
   </div>
 </BaseLayout>
 
 <style>
-  .page-sub kbd {
-    font-family: var(--font-mono); font-size: 1.1rem;
-    padding: 0.1rem 0.4em; border: 1px solid var(--border);
-    border-radius: var(--radius-xs); background: var(--bg-soft);
-  }
-
-  .sp-box { border-bottom: 1px solid var(--border); }
+  /* M3 搜索栏：56dp 胶囊输入 + 结果列表 */
+  .sp-box { padding: 8px 8px 16px; }
   .sp-input-wrap {
-    display: flex; align-items: center; gap: 0.7rem;
-    padding: 0.9rem 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--fg-mute);
-    transition: border-color 0.25s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-surface-container-high);
+    color: var(--m3-on-surface-variant);
+    transition: background-color 0.2s var(--t-ease);
   }
-  .sp-input-wrap:focus-within { border-bottom-color: var(--color-primary); }
+  .sp-input-wrap:focus-within { background: var(--m3-surface-container-highest); }
   .sp-input-wrap input {
-    flex: 1; border: none; outline: none; background: transparent;
-    color: var(--fg-strong); font-size: 1.5rem; font-family: inherit;
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--m3-on-surface);
+    font: var(--m3-type-body-lg);
   }
-  .sp-results { margin-top: 0.5rem; }
-  .sp-hint { color: var(--fg-mute); font-size: 1.35rem; text-align: center; padding: 2.4rem 0; }
+  .sp-input-wrap input::placeholder { color: var(--m3-on-surface-variant); }
+  .sp-results { margin-top: 8px; }
+  .sp-hint {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--m3-on-surface-variant);
+    font: var(--m3-type-body-md);
+  }
 
   :global(.sp-item) {
-    display: block; padding: 1.2rem 0;
-    border-bottom: 1px solid var(--border-soft);
+    display: block;
+    padding: 12px 16px;
+    border-radius: var(--m3-shape-m);
     text-decoration: none;
-    transition: background 0.25s;
+    transition: background-color 0.2s var(--t-ease);
   }
-  :global(.sp-item:hover) { background: var(--bg-soft); }
-  :global(.sp-item-title) { display: block; font-weight: 700; color: var(--fg-strong); font-size: 1.55rem; margin-bottom: 0.35rem; }
-  :global(.sp-item-title mark) { background: color-mix(in srgb, var(--color-accent) 22%, transparent); color: inherit; padding: 0 2px; }
-  :global(.sp-item-excerpt) { display: block; font-size: 1.3rem; color: var(--fg-mute); line-height: 1.75; }
-  :global(.sp-item-meta) { display: flex; gap: 0.9rem; margin-top: 0.5rem; font-size: 1.15rem; color: var(--fg-mute); }
-  :global(.sp-item-tag) { color: var(--color-primary); }
-  html.dark :global(.sp-item-tag) { color: #7fb0e0; }
+  :global(.sp-item:hover) { background: var(--m3-secondary-container); }
+  :global(.sp-item-title) {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--m3-on-surface);
+    font: var(--m3-type-title-md);
+  }
+  :global(.sp-item-title mark) {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: var(--m3-primary-container);
+    color: inherit;
+  }
+  :global(.sp-item-excerpt) {
+    display: block;
+    color: var(--m3-on-surface-variant);
+    font: var(--m3-type-body-md);
+    line-height: 1.6;
+  }
+  :global(.sp-item-meta) {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+    color: var(--m3-on-surface-variant);
+    font: var(--m3-type-label-md);
+  }
+  :global(.sp-item-tag) { color: var(--m3-primary); }
 </style>
 
 <script>
@@ -75,7 +104,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   async function getPf() {
     if (pf) return pf;
     try {
-      const mod = await import(/* @vite-ignore */ '/pagefind/pagefind.js');
+      // 变量化 specifier：Astro 的 TS 编译会吃掉 @vite-ignore 注释，
+      // 写成字面量会让 Vite 在 dev 下解析失败（/pagefind 只有构建后才有）
+      const PAGEFIND_URL = '/pagefind/pagefind.js';
+      const mod = await import(/* @vite-ignore */ PAGEFIND_URL);
       pf = mod.default ?? mod;
       await pf.init?.();
       return pf;
@@ -123,5 +155,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }, 240);
   });
 
-  input?.focus();
+  // 不滚动页面：否则聚焦会把搜索框顶到固定顶栏下面
+  input?.focus({ preventScroll: true });
 </script>

@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/m3.css';
 import 'katex/dist/katex.min.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
@@ -8,6 +9,9 @@ import Live2DMascot from '../components/Live2DMascot.astro';
 import PetalLayer from '../components/PetalLayer.astro';
 import ScrollProgress from '../components/ScrollProgress.astro';
 import SearchDialog from '../components/SearchDialog.astro';
+import BannerStage from '../components/BannerStage.astro';
+import LeftRail from '../components/rail/LeftRail.astro';
+import RightRail from '../components/rail/RightRail.astro';
 import { site, features } from '@/config';
 import { themeStyleText } from '@/lib/theme-css';
 
@@ -19,6 +23,18 @@ interface Props {
   /** OG 分享图 */
   ogImage?: string;
   noIndex?: boolean;
+  /**
+   * 横幅。默认按 kind 推断（首页 hero，其余 compact）；
+   * 传 false 关闭（写作室 / 搜索 / 404 这类不需要横幅的页面）。
+   */
+  banner?: false | { title?: string; sub?: string; image?: string; pagefind?: boolean };
+  /**
+   * 侧栏：
+   *   both —— 左名片栏 + 右小部件栏（首页 / 列表 / 文章）
+   *   left —— 只有左栏（关于 / 友链 / 动态）
+   *   none —— 单列（写作室 / 搜索 / 404）
+   */
+  rail?: 'both' | 'left' | 'none';
 }
 
 const {
@@ -27,12 +43,32 @@ const {
   kind = 'page',
   ogImage = '/og/default.png',
   noIndex = false,
+  banner,
+  rail,
 } = Astro.props;
 
 const pageTitle = title ? `${title} | ${site.title}` : site.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogUrl = new URL(ogImage, Astro.site ?? site.url).href;
 const themeCss = themeStyleText();
+
+// ── 横幅 ──
+const showBanner = banner !== false;
+const bannerVariant = kind === 'home' ? 'hero' : 'compact';
+const bannerTitle = banner?.title ?? (kind === 'home' ? site.title : (title ?? site.title));
+const bannerSub = banner?.sub ?? (kind === 'home' ? site.description : description);
+const bannerImage = banner?.image ?? '/img/bg/hero-main.jpg';
+
+// ── 侧栏 ──
+const railMode = rail ?? (kind === 'home' || kind === 'list' || kind === 'post' ? 'both' : 'left');
+/** 页面自带右栏内容（文章页的目录 / 本文信息 / 相关文章）时用它覆盖默认小部件 */
+const hasCustomRight = Astro.slots.has('rail-right');
+const showRightRail = railMode === 'both' || (railMode === 'left' && hasCustomRight);
+const shellClass = showRightRail
+  ? 'm3-shell--both'
+  : railMode === 'left'
+    ? 'm3-shell--left'
+    : 'm3-shell--none';
 ---
 
 <!doctype html>
@@ -62,13 +98,13 @@ const themeCss = themeStyleText();
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- 标签页标题：离开页面时换成「我与我周旋久，宁作我」 -->
-    <script is:inline set:html={`(function(){var main=${JSON.stringify(site.title)},hidden=${JSON.stringify(site.hiddenTitle||site.title)};document.addEventListener('visibilitychange',function(){document.title=document.hidden?hidden:main;});})();`} />
+    <script is:inline set:html={`(function(){var main=${JSON.stringify(site.title)},hidden=${JSON.stringify(site.hiddenTitle || site.title)};document.addEventListener('visibilitychange',function(){document.title=document.hidden?hidden:main;});})();`} />
     <link rel="alternate" type="application/rss+xml" title={site.title} href="/rss.xml" />
 
     <!-- 主题变量：由 src/config/site.ts 的 preset 决定，运行时注入 -->
     <style is:global set:html={themeCss} />
 
-    <!-- 字体预加载：中文等宽字体是首屏关键资源 -->
+    <!-- 字体预加载：代码等宽字体 -->
     <link rel="preload" href="/fonts/maple-mono-subset.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/maple-mono-subset-700.woff2" as="font" type="font/woff2" crossorigin />
 
@@ -93,7 +129,7 @@ const themeCss = themeStyleText();
     </script>
   </head>
 
-  <body class={`kind-${kind}`}>
+  <body class={`kind-${kind}${showBanner ? ' has-banner' : ''}`}>
     <a href="#main" class="skip-link">跳到主要内容</a>
 
     {features.scrollProgress && <ScrollProgress />}
@@ -101,9 +137,39 @@ const themeCss = themeStyleText();
 
     <Header />
 
-    <main id="main" class="site-main" data-kind={kind}>
-      <slot />
-    </main>
+    {
+      showBanner && (
+        <BannerStage
+          variant={bannerVariant}
+          title={bannerTitle}
+          sub={bannerSub}
+          image={bannerImage}
+          pagefind={banner?.pagefind}
+        />
+      )
+    }
+
+    <div class={`m3-shell ${shellClass}`}>
+      {
+        railMode !== 'none' && (
+          <aside class="m3-rail m3-rail--left" aria-label="侧边栏">
+            <LeftRail />
+          </aside>
+        )
+      }
+
+      <main id="main" class="m3-main">
+        <slot />
+      </main>
+
+      {
+        showRightRail && (
+          <aside class="m3-rail m3-rail--right" aria-label="小部件">
+            {hasCustomRight ? <slot name="rail-right" /> : <RightRail />}
+          </aside>
+        )
+      }
+    </div>
 
     <Footer />
     <FloatGroup />
@@ -167,71 +233,57 @@ const themeCss = themeStyleText();
       );
       document.querySelectorAll('[data-count]').forEach((el) => numObserver.observe(el));
 
-      // 3. 代码块复制按钮
-      document.querySelectorAll('pre').forEach((pre) => {
-        if (pre.querySelector('.copy-btn')) return;
+      // 3. 代码块工具栏（语言标签 + 复制 + 全屏），全站统一注入
+      document.querySelectorAll<HTMLElement>('main pre').forEach((pre) => {
+        if (pre.querySelector('.code-toolbar')) return;
         const code = pre.querySelector('code');
-        if (!code) return;
-        const btn = document.createElement('button');
-        btn.className = 'copy-btn';
-        btn.textContent = 'copy';
-        btn.setAttribute('aria-label', '复制代码');
-        btn.addEventListener('click', async () => {
+        const lang =
+          code?.className.match(/language-([\w-]+)/)?.[1] ||
+          pre.getAttribute('data-language') ||
+          'code';
+        // 工具栏是 absolute 定位，必须保证 pre 本身是定位上下文，
+        // 否则它会飘到最近的有定位的祖先（常见是视口）顶部。
+        if (getComputedStyle(pre).position === 'static') {
+          pre.style.position = 'relative';
+        }
+        const bar = document.createElement('div');
+        bar.className = 'code-toolbar';
+        bar.innerHTML =
+          `<span class="ct-lang">${lang}</span>` +
+          `<button type="button" class="ct-btn" data-act="copy">复制</button>` +
+          `<button type="button" class="ct-btn" data-act="fullscreen">全屏</button>`;
+        pre.prepend(bar);
+        bar.querySelector('[data-act="copy"]')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget as HTMLButtonElement;
           try {
-            await navigator.clipboard.writeText(code.innerText);
-            btn.textContent = 'copied ✓';
+            await navigator.clipboard.writeText(code?.innerText ?? pre.innerText);
+            btn.textContent = '已复制';
           } catch {
-            btn.textContent = 'failed';
+            btn.textContent = '失败';
           }
-          setTimeout(() => (btn.textContent = 'copy'), 1600);
+          setTimeout(() => (btn.textContent = '复制'), 1600);
         });
-        pre.appendChild(btn);
+        bar.querySelector('[data-act="fullscreen"]')?.addEventListener('click', () => {
+          pre.classList.toggle('is-fullscreen');
+        });
       });
     </script>
 
     <style>
       .skip-link {
-        position: absolute;
-        left: -9999px;
+        position: fixed;
+        left: 8px;
+        top: 8px;
         z-index: 100;
-        padding: 0.6rem 1rem;
-        background: var(--color-primary);
-        color: #fff;
-        text-decoration: none;
+        padding: 10px 16px;
+        border-radius: var(--m3-shape-m);
+        background: var(--m3-primary);
+        color: var(--m3-on-primary);
+        font: var(--m3-type-label-lg);
+        transform: translateY(-200%);
+        transition: transform 0.2s var(--t-ease);
       }
-      .skip-link:focus { left: 0; top: 0; }
-
-      .site-main {
-        max-width: 1180px;
-        margin: 0 auto;
-        padding: 0 1.5rem;
-        min-height: 60vh;
-      }
-
-      /* 首页需要通栏（插画头图铺满全宽），内部容器自行处理左右留白 */
-      .site-main[data-kind='home'] {
-        max-width: none;
-        padding: 0;
-      }
-
-      :global(.copy-btn) {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-        padding: 0.15rem 0.55rem;
-        font-size: 1.15rem;
-        font-family: var(--font-mono);
-        color: var(--fg-mute);
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-sm);
-        cursor: pointer;
-        opacity: 0;
-        transition: opacity 0.25s, color 0.25s;
-      }
-      :global(pre) { position: relative; }
-      :global(pre:hover .copy-btn) { opacity: 1; }
-      :global(.copy-btn:hover) { color: var(--color-primary); border-color: var(--color-primary); }
+      .skip-link:focus { transform: none; }
     </style>
   </body>
 </html>

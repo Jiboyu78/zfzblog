@@ -21,26 +21,15 @@ export async function getStaticPaths() {
 const { tag, posts } = Astro.props;
 ---
 
-<BaseLayout title={`#${tag}`} kind="list">
-  <header class="page-head">
-    <a href="/tags/" class="back-link">← 返回标签</a>
-    <h1 class="page-title">#{tag}</h1>
-    <p class="page-sub">共 {posts.length} 篇文章</p>
-  </header>
+<BaseLayout title={`#${tag}`} description={`共 ${posts.length} 篇文章`} kind="list">
+  <div class="m3-stack">
+    <nav class="m3-card m3-catbar" aria-label="标签导航">
+      <a href="/tags/" class="m3-catbar__chip">← 全部标签</a>
+      <span class="m3-catbar__chip is-active">#{tag}</span>
+    </nav>
 
-  <div class="list-wrap">
-    {posts.map((p, i) => <PostCard post={p} index={i} />)}
+    <div class="m3-postlist">
+      {posts.map((p) => <PostCard post={p} />)}
+    </div>
   </div>
 </BaseLayout>
-
-<style>
-  .back-link {
-    display: inline-block;
-    font-size: 1.25rem;
-    color: var(--fg-mute);
-    text-decoration: none;
-    margin-bottom: 0.8rem;
-    transition: color 0.25s, transform 0.25s;
-  }
-  .back-link:hover { color: var(--color-primary); transform: translateX(-3px); }
-</style>

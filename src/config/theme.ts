@@ -14,7 +14,7 @@
  *   mono   — cnblogs SimpleMemory（SilverGo）：等宽极简、青蓝主色、零圆角
  */
 
-export type PresetId = 'sakura' | 'snow' | 'mono';
+export type PresetId = 'sakura' | 'snow' | 'mono' | 'shirone';
 
 export interface Palette {
   /** 主色 */
@@ -47,12 +47,69 @@ export interface Palette {
   texture: string;
 }
 
+/**
+ * Material 3 Expressive 角色色
+ *
+ * 只有 `shirone` 预设显式给出整套角色色；其余预设缺省，
+ * 由 theme-css.ts 从 Palette 派生，保证新组件在旧预设下也能正常渲染。
+ */
+export interface M3Roles {
+  primary: string;
+  onPrimary: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  tertiary: string;
+  onTertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  surface: string;
+  surfaceDim: string;
+  surfaceBright: string;
+  surfaceContainerLowest: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  surfaceVariant: string;
+  onSurface: string;
+  onSurfaceVariant: string;
+  outline: string;
+  outlineVariant: string;
+  inverseSurface: string;
+  inverseOnSurface: string;
+  inversePrimary: string;
+  error: string;
+  onError: string;
+  errorContainer: string;
+  onErrorContainer: string;
+  /** 阴影基色（含 alpha） */
+  shadow: string;
+  /** 遮罩基色（含 alpha） */
+  scrim: string;
+  /** 页面底色 */
+  pageBg: string;
+  /** 卡片底色 */
+  cardBg: string;
+  /** 代码块底色 */
+  codeBlockBg: string;
+  /** 行内代码底色 */
+  inlineCodeBg: string;
+  /** 填充输入框底色 */
+  fieldFilledBg: string;
+}
+
 export interface ThemePreset {
   id: PresetId;
   label: string;
   description: string;
   light: Palette;
   dark: Palette;
+  /** Material 3 角色色（可选） */
+  m3?: { light: M3Roles; dark: M3Roles };
   radius: {
     sm: string;
     md: string;
@@ -266,7 +323,167 @@ const mono: ThemePreset = {
   motion: { revealDistance: '14px', duration: '0.5s', ease: 'cubic-bezier(0.4, 0, 0.2, 1)' },
 };
 
-export const PRESETS: Record<PresetId, ThemePreset> = { sakura, snow, mono };
+/**
+ * shirone —— Material 3 Expressive 色阶体系（参考 LyraVoid/Shirone）
+ *
+ * 三个关键取向：
+ *   1. 深度靠「色阶表面」而不是阴影：页面 surface-container-low，卡片 surface-container-lowest，
+ *      浮层 surface-container-high，五级容器嵌套天然形成层次。
+ *   2. 色彩只在语义配对内使用（primary↔on-primary、surface↔on-surface），不自由混搭。
+ *   3. 不用渐变、不用玻璃拟态 —— 旧组件里的渐变变量统一指向纯主色，渲染成平涂。
+ *
+ * 角色色取自 Shirone 的 HCT 种子（hue 315），明暗两套各自独立配过对比度。
+ * 想换色：改 m3.light / m3.dark 里的 primary 系列即可，其余角色色保持配对关系。
+ */
+const shirone: ThemePreset = {
+  id: 'shirone',
+  label: '白音',
+  description: 'Material 3 Expressive：色阶表面、无阴影、16px 卡片圆角、胶囊芯片',
+  light: {
+    primary: '#715483',
+    primaryLight: '#8f7199',
+    primaryDark: '#593e6c',
+    accent: '#825064',
+    accentAlt: '#685a6f',
+    bg: '#faf1f9',
+    bgSoft: '#f5ebf4',
+    bgCard: '#ffffff',
+    ink: '#363039',
+    inkStrong: '#262129',
+    inkMute: '#645d66',
+    line: '#b9afba',
+    lineSoft: '#dcd4dd',
+    code: '#825064',
+    codeBg: '#faf1f9',
+    shadowColor: '54, 48, 57',
+    gradientFrom: '#715483',
+    gradientTo: '#715483',
+    texture: '',
+  },
+  dark: {
+    primary: '#d9bde7',
+    primaryLight: '#ecd6f4',
+    primaryDark: '#604a6e',
+    accent: '#ffd1e1',
+    accentAlt: '#d2c1d9',
+    bg: '#100d11',
+    bgSoft: '#1c181e',
+    bgCard: '#231e25',
+    ink: '#ede2ee',
+    inkStrong: '#f8f0fa',
+    inkMute: '#b2a8b3',
+    line: '#4c464f',
+    lineSoft: '#2e2831',
+    code: '#ffd1e1',
+    codeBg: '#302a33',
+    shadowColor: '0, 0, 0',
+    gradientFrom: '#d9bde7',
+    gradientTo: '#d9bde7',
+    texture: '',
+  },
+  radius: { sm: '4px', md: '12px', lg: '16px', xl: '28px', full: '9999px' },
+  shadow: {
+    // 卡片不靠阴影分层；只有真正浮在内容之上的东西（对话框、抽屉）才给一层柔影
+    card: 'none',
+    float: '0 8px 30px rgba(0, 0, 0, 0.12)',
+    button: 'none',
+    glow: '0 0 0 3px rgba(113, 84, 131, 0.18)',
+  },
+  font: {
+    // 正文用系统字体栈（不引入新字体依赖）；想换成 Outfit / 霞鹜文楷 只需改这里
+    display:
+      "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif",
+    sans: "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif",
+    mono: "'Maple Mono', 'JetBrains Mono', Menlo, Consolas, monospace",
+  },
+  motion: { revealDistance: '16px', duration: '0.45s', ease: 'cubic-bezier(0.2, 0, 0, 1)' },
+  m3: {
+    light: {
+      primary: '#715483',
+      onPrimary: '#fff6fd',
+      primaryContainer: '#ebc8ff',
+      onPrimaryContainer: '#593e6c',
+      secondary: '#685a6f',
+      onSecondary: '#ffffff',
+      secondaryContainer: '#efdcf5',
+      onSecondaryContainer: '#4d4252',
+      tertiary: '#825064',
+      onTertiary: '#ffffff',
+      tertiaryContainer: '#fdbdd5',
+      onTertiaryContainer: '#65374b',
+      surface: '#fff7fd',
+      surfaceDim: '#e1d7e2',
+      surfaceBright: '#fff7fd',
+      surfaceContainerLowest: '#ffffff',
+      surfaceContainerLow: '#faf1f9',
+      surfaceContainer: '#f5ebf4',
+      surfaceContainerHigh: '#efe5ef',
+      surfaceContainerHighest: '#eadfeb',
+      surfaceVariant: '#eadfeb',
+      onSurface: '#363039',
+      onSurfaceVariant: '#645d66',
+      outline: '#807882',
+      outlineVariant: '#b9afba',
+      inverseSurface: '#100d11',
+      inverseOnSurface: '#f1e8f1',
+      inversePrimary: '#d9bde7',
+      error: '#b3261e',
+      onError: '#ffffff',
+      errorContainer: '#ffdad6',
+      onErrorContainer: '#410002',
+      shadow: 'rgba(54, 48, 57, 0.12)',
+      scrim: 'rgba(54, 48, 57, 0.32)',
+      pageBg: '#faf1f9',
+      cardBg: '#ffffff',
+      codeBlockBg: '#faf1f9',
+      inlineCodeBg: '#faf1f9',
+      fieldFilledBg: '#efe5ef',
+    },
+    dark: {
+      primary: '#d9bde7',
+      onPrimary: '#4d385a',
+      primaryContainer: '#604a6e',
+      onPrimaryContainer: '#f4dbff',
+      secondary: '#d2c1d9',
+      onSecondary: '#483c4f',
+      secondaryContainer: '#43374a',
+      onSecondaryContainer: '#cbb9d1',
+      tertiary: '#ffd1e1',
+      onTertiary: '#6f4054',
+      tertiaryContainer: '#63374b',
+      onTertiaryContainer: '#ffd9e4',
+      surface: '#100d11',
+      surfaceDim: '#100d11',
+      surfaceBright: '#302a33',
+      surfaceContainerLowest: '#000000',
+      surfaceContainerLow: '#161217',
+      surfaceContainer: '#1c181e',
+      surfaceContainerHigh: '#231e25',
+      surfaceContainerHighest: '#29242c',
+      surfaceVariant: '#29242c',
+      onSurface: '#ede2ee',
+      onSurfaceVariant: '#b2a8b3',
+      outline: '#7b737d',
+      outlineVariant: '#4c464f',
+      inverseSurface: '#fff7fd',
+      inverseOnSurface: '#585359',
+      inversePrimary: '#6d567b',
+      error: '#f97386',
+      onError: '#490013',
+      errorContainer: '#871c34',
+      onErrorContainer: '#ff97a3',
+      shadow: 'rgba(0, 0, 0, 0.4)',
+      scrim: 'rgba(0, 0, 0, 0.55)',
+      pageBg: '#100d11',
+      cardBg: '#231e25',
+      codeBlockBg: '#100d11',
+      inlineCodeBg: '#302a33',
+      fieldFilledBg: '#302a33',
+    },
+  },
+};
+
+export const PRESETS: Record<PresetId, ThemePreset> = { sakura, snow, mono, shirone };
 
 export function getPreset(id: PresetId): ThemePreset {
   return PRESETS[id] ?? sakura;

@@ -1,0 +1,72 @@
+---
+/**
+ * 右栏默认小部件：站点统计 + 归档年份。
+ * 文章页会用自己的目录 / 本文信息 / 相关文章覆盖这个默认内容。
+ */
+import { getCollection } from 'astro:content';
+import { site } from '@/config';
+import Widget from './Widget.astro';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const totalWords = posts.reduce((n, p) => n + (p.body?.length ?? 0), 0);
+const catCount = new Set(posts.map((p) => p.data.category)).size;
+const tagCount = new Set(posts.flatMap((p) => p.data.tags)).size;
+
+const years = new Map<string, number>();
+posts.forEach((p) => {
+  const y = String(p.data.pubDate.getFullYear());
+  years.set(y, (years.get(y) ?? 0) + 1);
+});
+const yearList = [...years.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+
+const wordsLabel =
+  totalWords > 9999 ? `${(totalWords / 10000).toFixed(1)} 万` : totalWords.toLocaleString();
+---
+
+<Widget title="站点统计">
+  <div class="m3-stats">
+    <div class="m3-statrow">
+      <span class="m3-statrow__label">文章</span>
+      <span class="m3-statrow__dots"></span>
+      <span class="m3-statrow__value">{posts.length}</span>
+    </div>
+    <div class="m3-statrow">
+      <span class="m3-statrow__label">分类</span>
+      <span class="m3-statrow__dots"></span>
+      <span class="m3-statrow__value">{catCount}</span>
+    </div>
+    <div class="m3-statrow">
+      <span class="m3-statrow__label">标签</span>
+      <span class="m3-statrow__dots"></span>
+      <span class="m3-statrow__value">{tagCount}</span>
+    </div>
+    <div class="m3-statrow">
+      <span class="m3-statrow__label">字数</span>
+      <span class="m3-statrow__dots"></span>
+      <span class="m3-statrow__value">{wordsLabel}</span>
+    </div>
+    <div class="m3-statrow">
+      <span class="m3-statrow__label">建站</span>
+      <span class="m3-statrow__dots"></span>
+      <span class="m3-statrow__value">{site.startDate}</span>
+    </div>
+  </div>
+</Widget>
+
+{
+  yearList.length > 0 && (
+    <Widget title="归档" more={{ href: '/archive/', label: '全部' }}>
+      <div class="m3-catlist">
+        {yearList.map(([year, count]) => (
+          <a class="m3-catrow" href={`/archive/#${year}`}>
+            <span class="m3-catrow__name">{year} 年</span>
+            <span class="m3-catrow__count">{count}</span>
+          </a>
+        ))}
+      </div>
+    </Widget>
+  )
+}

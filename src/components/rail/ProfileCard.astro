@@ -1,0 +1,70 @@
+---
+/**
+ * 名片卡（左栏第一张）
+ * 头像铺满卡宽 + 昵称 + 强调短线 + 简介 + 统计行 + 社交图标。
+ * 统计行参考 Lumina：文章 / 标签 / 分类 直接放进名片，省掉一个小部件。
+ */
+import { site, social, socialIcons, socialKeys } from '@/config';
+
+interface Props {
+  stats?: { posts: number; tags: number; categories: number };
+}
+
+const { stats } = Astro.props;
+const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons[k] }));
+---
+
+<div class="m3-card m3-profile">
+  <a href="/about/" aria-label="关于我">
+    <img
+      class="m3-profile__avatar"
+      src={site.avatar}
+      alt={`${site.author} 的头像`}
+      width="256"
+      height="256"
+      loading="eager"
+    />
+  </a>
+
+  <div class="m3-profile__info">
+    <div class="m3-profile__name">{site.title}</div>
+    <div class="m3-profile__accent" aria-hidden="true"></div>
+    <p class="m3-profile__bio">{site.description}</p>
+
+    {
+      stats && (
+        <div class="m3-profile__stats">
+          <a class="m3-profile__stat m3-state" href="/blog/">
+            <b>{stats.posts}</b>
+            <span>文章</span>
+          </a>
+          <a class="m3-profile__stat m3-state" href="/tags/">
+            <b>{stats.tags}</b>
+            <span>标签</span>
+          </a>
+          <a class="m3-profile__stat m3-state" href="/archive/">
+            <b>{stats.categories}</b>
+            <span>分类</span>
+          </a>
+        </div>
+      )
+    }
+
+    <div class="m3-profile__links">
+      {
+        socialList.map((s) => (
+          <a
+            class="m3-profile__link"
+            href={s.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={s.label}
+            title={s.label}
+          >
+            <img src={s.icon} alt={s.label} width="20" height="20" loading="lazy" />
+          </a>
+        ))
+      }
+    </div>
+  </div>
+</div>

@@ -7,20 +7,32 @@ import { activeCategories } from '@/config';
 const allPosts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
+const cats = activeCategories(allPosts);
 ---
 
-<BaseLayout title="全部文章" kind="list">
-  <header class="page-head">
-    <h1 class="page-title">全部文章</h1>
-    <p class="page-sub">共 {allPosts.length} 篇，按时间倒序</p>
-  </header>
+<BaseLayout title="全部文章" description={`共 ${allPosts.length} 篇，按时间倒序`} kind="list">
+  <div class="m3-stack">
+    <nav class="m3-card m3-catbar" aria-label="分类筛选">
+      <a href="/blog/" class="m3-catbar__chip is-active">全部</a>
+      {
+        cats.map((c) => (
+          <a href={`/archive/${c}/`} class="m3-catbar__chip">
+            {c}
+          </a>
+        ))
+      }
+    </nav>
 
-  <nav class="cat-nav">
-    <a href="/blog/" class="cn-link is-active">全部</a>
-    {activeCategories(allPosts).map((c) => <a href={`/archive/${c}/`} class="cn-link">{c}</a>)}
-  </nav>
-
-  <div class="list-wrap">
-    {allPosts.map((p, i) => <PostCard post={p} index={i} />)}
+    {
+      allPosts.length > 0 ? (
+        <div class="m3-postlist">
+          {allPosts.map((p) => (
+            <PostCard post={p} />
+          ))}
+        </div>
+      ) : (
+        <p class="m3-empty">还没有文章。</p>
+      )
+    }
   </div>
 </BaseLayout>

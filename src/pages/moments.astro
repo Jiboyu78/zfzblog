@@ -10,15 +10,9 @@ if (!features.moments && import.meta.env.PROD) {
 
 <BaseLayout
   title="动态"
-  description="零碎的日常与想法，不一定成文。"
+  description="零碎的日常与想法，不一定成文。改 JSON → 重新构建即可发布。"
   kind="page"
+  banner={{ title: '动态', sub: '零碎的日常与想法，不一定成文。' }}
 >
-  <header class="page-head">
-    <h1 class="page-title">动态</h1>
-    <p class="page-sub">零碎的日常与想法，不一定成文。改 JSON → 重新构建即可发布。</p>
-  </header>
-
-  <div class="list-wrap">
-    <MomentsTimeline />
-  </div>
+  <MomentsTimeline />
 </BaseLayout>

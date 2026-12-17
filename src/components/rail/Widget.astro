@@ -1,0 +1,23 @@
+---
+/**
+ * 小部件卡：强调竖条 + 标题（+ 可选「全部 ›」），内容走 slot。
+ * 结构与 Shirone 的 WidgetLayout 一致：卡内无内边距，标题与内容各自 16px 水平留白。
+ */
+interface Props {
+  title: string;
+  more?: { href: string; label: string };
+}
+
+const { title, more } = Astro.props;
+---
+
+<section class="m3-card m3-widget">
+  <h2 class="m3-widget__head">
+    <span class="m3-accent-bar" aria-hidden="true"></span>
+    {title}
+    {more && <a class="m3-widget__more" href={more.href}>{more.label} ›</a>}
+  </h2>
+  <div class="m3-widget__body">
+    <slot />
+  </div>
+</section>

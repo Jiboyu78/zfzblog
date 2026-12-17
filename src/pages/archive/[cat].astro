@@ -21,20 +21,21 @@ const { posts, cat } = Astro.props;
 const allPosts = await getCollection('blog', ({ data }) => !data.draft);
 ---
 
-<BaseLayout title={`${cat} 分类`} kind="list">
-  <header class="page-head">
-    <h1 class="page-title">{cat}</h1>
-    <p class="page-sub">共 {posts.length} 篇文章</p>
-  </header>
+<BaseLayout title={`${cat} 分类`} description={`共 ${posts.length} 篇文章`} kind="list">
+  <div class="m3-stack">
+    <nav class="m3-card m3-catbar" aria-label="分类筛选">
+      <a href="/archive/" class="m3-catbar__chip">全部</a>
+      {
+        activeCategories(allPosts).map((c) => (
+          <a href={`/archive/${c}/`} class={`m3-catbar__chip ${c === cat ? 'is-active' : ''}`}>
+            {c}
+          </a>
+        ))
+      }
+    </nav>
 
-  <nav class="cat-nav">
-    <a href="/archive/" class="cn-link">全部</a>
-    {activeCategories(allPosts).map((c) => (
-      <a href={`/archive/${c}/`} class={`cn-link ${c === cat ? 'is-active' : ''}`}>{c}</a>
-    ))}
-  </nav>
-
-  <div class="list-wrap">
-    {posts.map((p, i) => <PostCard post={p} index={i} />)}
+    <div class="m3-postlist">
+      {posts.map((p) => <PostCard post={p} />)}
+    </div>
   </div>
 </BaseLayout>

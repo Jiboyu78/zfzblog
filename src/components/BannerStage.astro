@@ -1,0 +1,69 @@
+---
+/**
+ * 横幅舞台（参考 Shirone 的 BannerStage）
+ *
+ *   hero    —— 首页整幅壁纸：居中大标题 + 副标题 + 滚动提示 + 三层波浪
+ *   compact —— 其余页面矮横幅：封面 + 页面标题
+ *
+ * 顶栏（.m3-topbar）是 fixed 的，会浮在横幅上，所以横幅内容自带 64px 顶部留白。
+ */
+interface Props {
+  variant?: 'hero' | 'compact';
+  title: string;
+  sub?: string;
+  /** 背景图 */
+  image?: string;
+  /** 底部波浪（默认仅 hero） */
+  waves?: boolean;
+  /** 滚动提示（默认仅 hero） */
+  cue?: boolean;
+  /** 给标题/副标题加 pagefind 元信息（文章页用） */
+  pagefind?: boolean;
+}
+
+const {
+  variant = 'compact',
+  title,
+  sub,
+  image = '/img/bg/hero-main.jpg',
+  waves = variant === 'hero',
+  cue = variant === 'hero',
+  pagefind = false,
+} = Astro.props;
+
+const titleMeta = pagefind ? { 'data-pagefind-meta': 'title' } : {};
+const subMeta = pagefind ? { 'data-pagefind-meta': 'description' } : {};
+---
+
+<section class={`m3-banner m3-banner--${variant}`}>
+  <div class="m3-banner__bg" style={`background-image:url('${image}')`}></div>
+  <div class="m3-banner__scrim"></div>
+
+  <div class="m3-banner__content">
+    <h1 class="m3-banner__title" {...titleMeta}>{title}</h1>
+    {sub && <p class="m3-banner__sub" {...subMeta}>{sub}</p>}
+    <slot />
+  </div>
+
+  {
+    cue && (
+      <a class="m3-banner__cue" href="#main" aria-label="跳到主要内容">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14M5 12l7 7 7-7" />
+        </svg>
+      </a>
+    )
+  }
+
+  {
+    waves && (
+      <div class="m3-banner__waves" aria-hidden="true">
+        <svg viewBox="0 0 1440 96" preserveAspectRatio="none">
+          <path d="M0,32 C240,80 480,-8 720,32 C960,80 1200,-8 1440,32 L1440,96 L0,96 Z" />
+          <path d="M0,56 C240,8 480,88 720,56 C960,8 1200,88 1440,56 L1440,96 L0,96 Z" />
+          <path d="M0,64 C240,96 480,40 720,64 C960,96 1200,40 1440,64 L1440,96 L0,96 Z" />
+        </svg>
+      </div>
+    )
+  }
+</section>

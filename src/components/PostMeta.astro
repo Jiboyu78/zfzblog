@@ -1,0 +1,69 @@
+---
+/**
+ * 文章元信息行：图标瓦片 + 文字（日期 / 分类 / 字数 / 阅读时长 / AI 标签）。
+ * 列表卡片与文章页共用，保证两处信息密度与样式一致。
+ */
+import type { CollectionEntry } from 'astro:content';
+import { readMinutes, wordCount, aiTagInfo, aiIcons } from '@/lib/readtime';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+  /** 文章页用长日期（2026年11月3日），列表用短日期（2026/11/03） */
+  long?: boolean;
+}
+
+const { post, long = false } = Astro.props;
+const d = post.data;
+
+const dateStr = long
+  ? d.pubDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+  : d.pubDate.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+const raw = post.body ?? '';
+const minutes = readMinutes(raw);
+const words = wordCount(raw);
+const ai = aiTagInfo(d.aiTag);
+---
+
+<div class="m3-postmeta">
+  <span class="m3-postmeta__item">
+    <span class="m3-meta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
+      </svg>
+    </span>
+    <span class="m3-postmeta__text">{dateStr}</span>
+  </span>
+
+  <span class="m3-postmeta__item">
+    <span class="m3-meta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </svg>
+    </span>
+    <a href={`/archive/${d.category}/`} class="m3-postmeta__link">{d.category}</a>
+  </span>
+
+  <span class="m3-postmeta__item">
+    <span class="m3-meta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M4 6h16M4 12h16M4 18h10" />
+      </svg>
+    </span>
+    <span class="m3-postmeta__text">{words.toLocaleString()} 字</span>
+  </span>
+
+  <span class="m3-postmeta__item">
+    <span class="m3-meta-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+      </svg>
+    </span>
+    <span class="m3-postmeta__text">{minutes} 分钟</span>
+  </span>
+
+  <span class="m3-postmeta__item" title={ai.label}>
+    <span class="m3-meta-icon" aria-hidden="true" set:html={aiIcons[ai.icon]} />
+    <span class="m3-postmeta__text">{ai.label}</span>
+  </span>
+</div>

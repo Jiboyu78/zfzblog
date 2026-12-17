@@ -44,7 +44,7 @@ export const site = {
   /** SEO 关键词 */
   keywords: ['博客', '算法', 'LLM', '数学建模', '自学计算机'],
   /** 主题预设 —— 换这一行就能整体换肤 */
-  preset: 'snow' as PresetId,
+  preset: 'shirone' as PresetId,
   /** 每页文章数 */
   postsPerPage: 8,
   /** 备案号 */
