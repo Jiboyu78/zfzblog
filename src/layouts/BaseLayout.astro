@@ -12,7 +12,7 @@ import SearchDialog from '../components/SearchDialog.astro';
 import BannerStage from '../components/BannerStage.astro';
 import LeftRail from '../components/rail/LeftRail.astro';
 import RightRail from '../components/rail/RightRail.astro';
-import { site, features, banners } from '@/config';
+import { site, features, banners, HOME_BANNER } from '@/config';
 import { themeStyleText } from '@/lib/theme-css';
 
 interface Props {
@@ -76,7 +76,7 @@ const pageBanner = Object.entries(banners).find(
 const bannerImage =
   banner?.image ??
   pageBanner?.image ??
-  (kind === 'home' ? '/img/bg/hero-home.jpg' : '/img/bg/hero-main.jpg');
+  (kind === 'home' ? HOME_BANNER : '/img/bg/hero-main.jpg');
 const bannerPosition = banner?.position ?? pageBanner?.position;
 const bannerDim = banner?.dim ?? pageBanner?.dim ?? false;
 const bannerTall = banner?.tall ?? pageBanner?.tall ?? false;

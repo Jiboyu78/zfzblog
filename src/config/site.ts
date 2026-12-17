@@ -139,11 +139,21 @@ export interface BannerConfig {
 }
 
 /**
+ * 首页底图。
+ *
+ * 文件名不变时必须带版本号：静态资源在 Cloudflare Pages 上是
+ * `cache-control: public, max-age=604800`，浏览器一周内不会回源校验。
+ * 换图却沿用同一个 URL，访客会一直看到旧图（HTML 是 max-age=0 会更新，
+ * 所以只有底图“换不上去”）。以后换图把 v 递增即可。
+ */
+export const HOME_BANNER = '/img/bg/hero-home.jpg?v=2';
+
+/**
  * 键是页面路径（结尾斜杠可有可无）。没列出的页面（文章详情 / 归档 / 标签…）
  * 用默认底图 /img/bg/hero-main.jpg。
  */
 export const banners: Record<string, BannerConfig> = {
-  '/': { image: '/img/bg/hero-home.jpg', position: 'center 45%' },
+  '/': { image: HOME_BANNER, position: 'center 45%' },
   '/blog/': { image: '/img/bg/hero-posts.jpg', position: 'center 10%', tall: true },
   '/moments/': { image: '/img/bg/hero-moments.jpg', position: 'center 10%', tall: true },
   '/friends/': { image: '/img/bg/hero-friends.jpg', position: 'center 24%', tall: true },
