@@ -1791,15 +1791,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 	O.lex;
 	// src/editor/editor-entry.js
 	/**
-	* 写作室编辑器（轻量版）—— 只用 marked 做实时预览，原生 textarea 编辑。
-	* 不引入 CodeMirror（那会 +800KB），写作室首屏 JS 控制在 ~40KB。
+	* 写作台编辑器（轻量版）—— 原生 textarea + marked 实时预览。
+	* 不引入 CodeMirror（那会 +800KB），写作台首屏 JS 控制在 ~40KB。
 	* 输出 IIFE 挂 window.OiEditor。
+	*
+	* 对外 API（write.astro 依赖）：
+	*   value (get/set) · insert(text) · wrap(before, after, placeholder)
+	*   element · focus() · destroy()
 	*/
 	m.setOptions({
 		gfm: true,
 		breaks: true
 	});
-	function mount({ mountEl, previewEl, initial, onChange }) {
+	function mount({ mountEl, previewEl, initial, onChange, onScroll }) {
 		const ta = document.createElement("textarea");
 		ta.className = "oi-editor-textarea";
 		ta.spellcheck = false;
@@ -1816,13 +1820,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 		}
 		ta.addEventListener("input", () => render(ta.value));
 		ta.addEventListener("keydown", (e) => {
-			if (e.key === "Tab") {
+			if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
 				e.preventDefault();
-				const s = ta.selectionStart, en = ta.selectionEnd;
+				const s = ta.selectionStart;
+				const en = ta.selectionEnd;
 				ta.setRangeText("  ", s, en, "end");
 				render(ta.value);
 			}
 		});
+		if (onScroll) ta.addEventListener("scroll", () => onScroll(ta), { passive: true });
 		render(ta.value);
 		return {
 			get value() {
@@ -1832,9 +1838,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 				ta.value = v;
 				render(v);
 			},
+			/** 编辑区 DOM（滚动同步 / 快捷键要用） */
+			get element() {
+				return ta;
+			},
+			/** 在光标处插入一段文本 */
 			insert(text) {
-				const s = ta.selectionStart, en = ta.selectionEnd;
+				const s = ta.selectionStart;
+				const en = ta.selectionEnd;
 				ta.setRangeText(text, s, en, "end");
+				ta.focus();
+				render(ta.value);
+			},
+			/** 用 before/after 包住选区；没有选区时插入占位符并选中它 */
+			wrap(before, after = before, placeholder = "") {
+				const s = ta.selectionStart;
+				const en = ta.selectionEnd;
+				const hadSel = en > s;
+				const sel = ta.value.slice(s, en) || placeholder;
+				ta.setRangeText(before + sel + after, s, en, "end");
+				if (!hadSel && placeholder) ta.setSelectionRange(s + before.length, s + before.length + placeholder.length);
 				ta.focus();
 				render(ta.value);
 			},

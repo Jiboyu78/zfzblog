@@ -20,9 +20,9 @@
     --m3-rail-width: 264px;
     --m3-rail-width-right: 248px;
     --m3-gap: 16px;
-    /* 右下角固定着看板娘（宽 300 + 右边距 24）：视口不够宽时，
-       内容右侧让出一条它专属的通道，它永远不会压在卡片上。 */
-    --m3-mascot-lane: 332px;
+    /* 右下角固定着看板娘（收窄后约 190 宽 + 右边距 16 + 与内容的间隙）：
+       视口不够宽时，内容整体让出右侧这条它专属的通道，它永远不会压在卡片上。 */
+    --m3-mascot-lane: 236px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--m3-gap);
@@ -59,10 +59,19 @@
     }
   }
 
-  /* 看板娘通道：只有视口放不下「1440 居中 + 右侧 224 留白」时才需要 */
-  @media (min-width: 1024px) and (max-width: 1887px) {
+  /* 看板娘通道：把骨架放进「视口 − 通道」这块区域里居中，
+     而不是简单地给右侧加内边距 —— 后者会让内容整体左移、右边空出一大片死区。
+     视口 ≥ 2072px 时，1440 居中后右侧自然空出 ≥ 236px，无需再让。 */
+  @media (min-width: 1024px) and (max-width: 2071px) {
     .m3-shell--both,
-    .m3-shell--left { padding-right: var(--m3-mascot-lane); }
+    .m3-shell--left {
+      margin-left: max(0px, calc((100vw - var(--m3-mascot-lane) - var(--m3-page-width)) / 2));
+      margin-right: var(--m3-mascot-lane);
+    }
+    .m3-shell--none {
+      margin-left: max(0px, calc((100vw - var(--m3-mascot-lane) - 1080px) / 2));
+      margin-right: var(--m3-mascot-lane);
+    }
   }
 
   /* 大屏：三栏，右栏常驻并跟随滚动 */
@@ -265,6 +274,28 @@
       radial-gradient(70% 60% at 50% 45%, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0) 75%),
       linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.32));
   }
+  /* 底图偏亮（浅色 / 高饱和插画）时用这一档：反白标题才压得住 */
+  .m3-banner--dim .m3-banner__scrim {
+    background:
+      radial-gradient(70% 70% at 50% 50%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.08) 78%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.44));
+  }
+
+  /* 加高横幅 + 标题沉底：给人物插画留出脸的位置，标题落在画面下方而不是压在脸上。
+     压暗改成「上下两头重、中间轻」，脸在中间不被压暗。 */
+  .m3-banner--tall { min-height: clamp(280px, 40vh, 420px); }
+  .m3-banner--tall .m3-banner__content {
+    justify-content: flex-end;
+    padding-bottom: 52px;
+  }
+  .m3-banner--tall .m3-banner__scrim {
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.04) 34%, rgba(0, 0, 0, 0.16) 58%, rgba(0, 0, 0, 0.52) 100%);
+  }
+  .m3-banner--tall.m3-banner--dim .m3-banner__scrim {
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.26) 58%, rgba(0, 0, 0, 0.6) 100%);
+  }
 
   .m3-banner__content {
     display: flex;
@@ -300,7 +331,7 @@
   .m3-banner__cue {
     position: absolute;
     left: 50%;
-    bottom: 96px;
+    bottom: 136px;
     transform: translateX(-50%);
     display: grid;
     place-items: center;
@@ -317,31 +348,65 @@
     50% { transform: translate(-50%, 6px); }
   }
 
-  /* 波浪：三层色阶叠加，落到页面底色 */
+  /* 波浪：三层水面叠加，落到页面底色。
+     每层是「两个周期」的曲线（SVG 宽 = 容器的 200%），水平平移恰好一个周期后
+     首尾严丝合缝，于是可以无限流动而不跳帧。
+     外层 div 负责水平漂移（linear，匀速才像水流），内层 svg 负责上下起伏
+     （ease-in-out + alternate，像水面呼吸）。三层速度 / 方向 / 振幅各不相同，
+     叠出近快远慢的视差。 */
   .m3-banner__waves {
     position: absolute;
     left: 0;
     right: 0;
     bottom: -1px;
-    height: 96px;
+    height: 120px;
+    overflow: hidden;
     pointer-events: none;
   }
-  .m3-banner__waves svg {
+  .m3-wave {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
+    left: 0;
+    top: 0;
+    width: 200%;
+    /* 比容器高 30px：起伏时底部始终被裁掉，绝不会在页面底色之间露出缝隙 */
+    height: 150px;
+    will-change: transform;
   }
-  .m3-banner__waves path { fill: var(--m3-page-bg); }
-  .m3-banner__waves path:nth-child(1) { opacity: 0.35; }
-  .m3-banner__waves path:nth-child(2) { opacity: 0.6; }
-  .m3-banner__waves path:nth-child(3) { opacity: 1; }
+  .m3-wave svg { display: block; width: 100%; height: 100%; }
+  .m3-wave path { fill: var(--m3-page-bg); }
+
+  .m3-wave--back { opacity: 0.34; animation: m3-wave-drift 42s linear infinite; }
+  .m3-wave--mid { opacity: 0.62; animation: m3-wave-drift-rev 30s linear infinite; }
+  .m3-wave--front { opacity: 1; animation: m3-wave-drift 21s linear infinite; }
+
+  .m3-wave--back svg { animation: m3-wave-bob 9s ease-in-out infinite alternate; }
+  .m3-wave--mid svg { animation: m3-wave-bob 7s ease-in-out -2.5s infinite alternate-reverse; }
+  .m3-wave--front svg { animation: m3-wave-bob 5.6s ease-in-out -1.2s infinite alternate; }
+
+  @keyframes m3-wave-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+  @keyframes m3-wave-drift-rev {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+  @keyframes m3-wave-bob {
+    from { transform: translate3d(0, -5px, 0); }
+    to { transform: translate3d(0, 7px, 0); }
+  }
+
+  /* 动效档位：克制 —— 仍然流动，只是放慢；减弱 —— 完全静止 */
+  html[data-motion='subtle'] .m3-wave { animation-duration: 90s; }
+  html[data-motion='reduced'] .m3-wave,
+  html[data-motion='reduced'] .m3-wave svg { animation: none; }
 
   @media (max-width: 700px) {
     .m3-banner__title { font: var(--m3-type-display-sm); font-weight: 700; }
     .m3-banner--compact .m3-banner__title { font: var(--m3-type-headline-sm); font-weight: 700; }
-    .m3-banner__cue { bottom: 80px; }
+    .m3-banner__cue { bottom: 116px; }
+    .m3-banner__waves { height: 96px; }
+    .m3-wave { height: 126px; }
   }
 
   /* ── 名片（左栏第一张卡） ── */
@@ -1209,12 +1274,15 @@
     color: var(--m3-on-surface-variant);
   }
   /* 页脚同样让出看板娘通道，页面滚到底时版权信息不会被它盖住 */
-  @media (min-width: 1024px) and (max-width: 1887px) {
-    .m3-footer__inner { padding-right: var(--m3-mascot-lane, 332px); }
+  @media (min-width: 1024px) and (max-width: 2071px) {
+    .m3-footer__inner {
+      margin-left: max(0px, calc((100vw - var(--m3-mascot-lane, 236px) - var(--m3-page-width, 1440px)) / 2));
+      margin-right: var(--m3-mascot-lane, 236px);
+    }
   }
 
   /* ── 悬浮操作（右下）：主操作 FAB + 次级图标按钮 ──
-     横排摆放：右下的看板娘（bottom: 156px）在上方，竖排会压住它。 */
+     横排摆放：看板娘就站在这排按钮正上方（bottom: 88px），两者是一组。 */
   .m3-fabs {
     position: fixed;
     right: 20px;

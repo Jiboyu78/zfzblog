@@ -64,43 +64,48 @@ const { w: width, h: height } = live2dConfig.size;
 >
   <div id="live2d-stage" class="stage" aria-hidden="true"></div>
 
-  {/* 说话气泡 */}
+  {/* 说话气泡：挂在挂件盒正上方，尾巴指向模型头部 */}
   <div id="live2d-bubble" class="bubble" role="status" aria-live="polite"></div>
 
-  {/* 控制条 */}
+  {/* 控制条：贴在挂件右上角，悬停才出现（触屏设备常显） */}
   <div id="live2d-controls" class="controls">
     <button class="ctl" id="l2d-switch" title="切换模型" aria-label="切换模型" hidden={models.length < 2}>⇄</button>
-    <button class="ctl" id="l2d-hide" title="隐藏看板娘" aria-label="隐藏看板娘">✕</button>
+    <button class="ctl" id="l2d-hide" title="隐藏看板娘（右下角 ☆ 按钮可唤回）" aria-label="隐藏看板娘">✕</button>
   </div>
 
   {/* 静态降级立绘（WebGL 不可用 / 无 Cubism Core 时显示） */}
   <img id="l2d-fallback" class="fallback-img" src={fallbackSrc} alt="看板娘" hidden={live2dEnabled} />
 </div>
 
-<!-- 唤回按钮（隐藏后出现） -->
-<button id="live2d-restore" class="restore-btn no-print" hidden title="唤回看板娘" aria-label="唤回看板娘">
-  <span class="rb-icon" aria-hidden="true"></span>
-</button>
-
 <style>
+  /* 挂件盒紧贴右下角悬浮按钮组的正上方（按钮组顶边在 76px 处），
+     模型脚底正好落在盒底 —— 看起来是「站在按钮上面」，而不是飘在半空。
+     宽度由 --l2d-w 给定：模型加载完成后会按模型真实宽高比把盒子收窄（见脚本），
+     这样气泡 / ✕ 都贴着模型本身，不会像以前那样悬在一大片空白里。 */
   .live2d-root {
     position: fixed;
-    right: 1.6rem;
-    bottom: 15.6rem;
+    right: 16px;
+    bottom: 88px;
     z-index: 45;
     /* 宽高由根元素内联的 --l2d-w/--l2d-h 给定（Astro 不支持 v-bind，写了会被静默
        丢弃，导致 stage/canvas 塌成 0×0 —— 看板娘整个不可见）。
        用 CSS 变量而非直接内联宽高，是为了让下方移动端 media query 还能覆盖。 */
     width: var(--l2d-w, 200px);
-    height: var(--l2d-h, 260px);
+    height: var(--l2d-h, 380px);
     pointer-events: none;
-    transition: opacity 0.5s var(--t-ease), transform 0.5s var(--t-ease);
+    transition: opacity 0.45s var(--t-ease), transform 0.45s var(--t-ease), visibility 0s linear 0s;
   }
   .live2d-root.is-hidden {
     opacity: 0;
-    transform: translateX(30px) scale(0.9);
-    pointer-events: none;
+    transform: translateX(24px) scale(0.94);
+    visibility: hidden;
+    transition: opacity 0.45s var(--t-ease), transform 0.45s var(--t-ease), visibility 0s linear 0.45s;
   }
+  /* 隐藏后子元素也必须停止拦截点击（否则一块看不见的区域会吃掉页面点击） */
+  .live2d-root.is-hidden .stage,
+  .live2d-root.is-hidden .controls,
+  .live2d-root.is-hidden .fallback-img { pointer-events: none; }
+
   .stage {
     position: absolute;
     inset: 0;
@@ -114,99 +119,103 @@ const { w: width, h: height } = live2dConfig.size;
   .fallback-img {
     position: absolute;
     bottom: 0;
-    right: 0.4rem;
-    height: 88%;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 92%;
     width: auto;
     pointer-events: auto;
     opacity: 0.94;
     filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.18));
   }
 
+  /* 气泡：贴在模型头顶上方，右边缘与挂件盒对齐（不会溢出视口右缘），
+     尾巴指向模型头部（挂件盒水平中线）。 */
   .bubble {
     position: absolute;
-    top: -0.4rem;
+    bottom: calc(100% - 4px);
     right: 0;
-    max-width: 220px;
-    padding: 0.6rem 0.9rem;
-    font-size: 1.15rem;
-    line-height: 1.65;
-    color: var(--t-ink-strong);
-    background: var(--t-bg-card);
-    border: 1px solid var(--t-line);
-    border-radius: var(--t-radius-md);
+    width: max-content;
+    max-width: min(240px, calc(100vw - 32px));
+    padding: 8px 12px;
+    font: var(--m3-type-body-md);
+    color: var(--m3-on-surface);
+    background: var(--m3-surface-container-high);
+    border-radius: var(--m3-shape-m);
     box-shadow: var(--t-shadow-float);
     opacity: 0;
     transform: translateY(6px) scale(0.96);
-    transition: opacity 0.3s var(--t-ease), transform 0.3s var(--t-ease);
+    transform-origin: 100% 100%;
+    transition: opacity 0.28s var(--t-ease), transform 0.28s var(--t-ease);
     pointer-events: none;
   }
   .bubble.is-visible { opacity: 1; transform: none; }
+  .bubble::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    /* 尾巴落在模型头部正上方；气泡比盒子窄时退到气泡内侧，绝不脱体 */
+    right: min(calc(var(--l2d-w, 200px) / 2 - 7px), calc(100% - 22px));
+    border: 7px solid transparent;
+    border-top-color: var(--m3-surface-container-high);
+    border-bottom-width: 0;
+  }
 
+  /* 控制条：挂在挂件右上角（头部右侧的空白处），平时完全隐形，
+     鼠标移到看板娘上才浮现 —— 不再有一个常驻的 ✕ 孤零零飘在页面里。 */
   .controls {
     position: absolute;
-    top: 4px;
-    left: 4px;
+    top: 10px;
+    right: -2px;
     z-index: 2;
     display: flex;
-    gap: 0.3rem;
+    flex-direction: column;
+    gap: 6px;
     /* 根节点是 pointer-events: none（不挡页面点击），这里必须显式放开，
-       否则 ✕ / ⇄ 永远点不到 —— 之前就是这个坑。 */
-    pointer-events: auto;
-    opacity: 0.35;
-    transition: opacity 0.3s;
+       否则 ✕ / ⇄ 永远点不到 —— 之前就是这个坑。
+       但「不可见时」必须收回，否则会在看不见的地方误触把看板娘关掉。 */
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity 0.25s var(--t-ease), transform 0.25s var(--t-ease);
   }
   .live2d-root:hover .controls,
-  .controls:focus-within { opacity: 1; }
-  .ctl {
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border-radius: var(--t-radius-sm);
-    border: 1px solid var(--t-line);
-    background: var(--t-bg-card);
-    color: var(--t-ink-mute);
-    font-size: 1.1rem;
-    cursor: pointer;
+  .controls:focus-within {
     pointer-events: auto;
-    transition: all 0.25s;
+    opacity: 1;
+    transform: none;
   }
-  .ctl:hover { color: var(--t-primary); border-color: var(--t-primary); }
-
-  .restore-btn {
-    position: fixed;
-    right: 1.6rem;
-    /* 悬浮工具组共 3 个 4rem 圆形按钮 + 间距，底部 1.6rem 起，
-       顶部约在 15.2rem；唤回按钮放到它上方，避免互相遮挡 */
-    bottom: 16.2rem;
-    z-index: 46;
-    width: 3.6rem;
-    height: 3.6rem;
+  /* 触屏没有 hover：常显，否则永远找不到关闭按钮 */
+  @media (hover: none) {
+    .controls { pointer-events: auto; opacity: 0.85; transform: none; }
+  }
+  .ctl {
+    width: 26px;
+    height: 26px;
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    border: 1px solid var(--t-line);
-    background: var(--t-bg-card);
-    color: var(--t-primary);
+    border-radius: var(--m3-shape-full);
+    border: 1px solid var(--m3-outline-variant);
+    background: color-mix(in srgb, var(--m3-surface-container-high) 90%, transparent);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: var(--m3-on-surface-variant);
+    font-size: 12px;
+    line-height: 1;
     cursor: pointer;
-    box-shadow: var(--t-shadow-float);
-    transition: transform 0.35s var(--t-ease);
+    transition: background-color 0.2s var(--t-ease), color 0.2s var(--t-ease), transform 0.2s var(--t-ease);
   }
-  .restore-btn:hover { transform: scale(1.12) rotate(90deg); }
-  .rb-icon {
-    width: 1.5rem;
-    height: 1.5rem;
-    display: block;
-    background: currentColor;
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  .ctl:hover {
+    color: var(--m3-primary);
+    background: var(--m3-surface-container-high);
+    transform: scale(1.08);
   }
 
   @media (max-width: 640px) {
-    .live2d-root { width: 160px; height: 220px; right: 0.2rem; bottom: 13rem; }
-    .fallback-img { height: 80%; right: 0; }
-    .bubble { max-width: 145px; font-size: 1.05rem; padding: 0.45rem 0.65rem; }
-    .restore-btn { width: 2.6rem; height: 2.6rem; right: 0.6rem; bottom: 16.2rem; }
+    /* 窄屏上把挂件整体缩小（宽度用 max-width 收口：模型加载后 JS 会把 --l2d-w
+       收窄到模型真实宽度，max-width 不会和它打架，canvas 也就不会被拉伸）。 */
+    .live2d-root { max-width: 120px; height: 200px; right: 6px; bottom: 84px; }
+    .fallback-img { height: 88%; }
+    .bubble { max-width: min(180px, calc(100vw - 24px)); padding: 6px 10px; font: var(--m3-type-body-sm); }
   }
 </style>
 
@@ -232,7 +241,6 @@ const { w: width, h: height } = live2dConfig.size;
   const stage = document.getElementById('live2d-stage');
   const bubble = document.getElementById('live2d-bubble');
   const fallback = document.getElementById('l2d-fallback') as HTMLImageElement;
-  const restore = document.getElementById('live2d-restore') as HTMLButtonElement;
 
   // 英文版（scripts/translate-en.mjs 产出，<html lang="en">）里用英文台词
   const IS_EN = document.documentElement.lang === 'en';
@@ -280,6 +288,10 @@ const { w: width, h: height } = live2dConfig.size;
       ];
   const WELCOME_BACK = IS_EN ? 'Welcome back!' : '欢迎回来';
   const IM_BACK = IS_EN ? "I'm back!" : '我回来啦！';
+  const HIDE_AWAY = IS_EN ? "I'll hide for now~" : '那我先躲起来～';
+  const HIT_BODY = IS_EN ? 'Whoa... that tickles!' : '唔…被戳到了！';
+  const HIT_HEAD = IS_EN ? 'Poking me?' : '在戳我呀？';
+  const HIT_SCROLL = IS_EN ? 'What are you looking for?' : '你在找什么呢？';
 
   let bubbleTimer = 0;
   function say(text: string, ms = 3200) {
@@ -308,23 +320,23 @@ const { w: width, h: height } = live2dConfig.size;
 
   const rootEl = root;
   if (rootEl) {
-    // 隐藏按钮 / 唤回
-    const hideBtn = document.getElementById('l2d-hide');
-    hideBtn?.addEventListener('click', () => {
-      rootEl.classList.add('is-hidden');
-      restore.hidden = false;
-      localStorage.setItem('l2d-hidden', '1');
-    });
-    restore?.addEventListener('click', () => {
-      rootEl.classList.remove('is-hidden');
-      restore.hidden = true;
-      localStorage.setItem('l2d-hidden', '0');
-      say(IM_BACK);
-    });
-    if (localStorage.getItem('l2d-hidden') === '1') {
-      rootEl.classList.add('is-hidden');
-      restore.hidden = false;
+    /** 统一的状态切换入口：✕ 按钮与右下角 ☆ 按钮都走 toggle-live2d 事件 */
+    function setHidden(hidden: boolean) {
+      rootEl!.classList.toggle('is-hidden', hidden);
+      try {
+        localStorage.setItem('l2d-hidden', hidden ? '1' : '0');
+      } catch { /* 隐私模式：忽略 */ }
+      // 通知右下角悬浮按钮组同步高亮状态
+      window.dispatchEvent(new CustomEvent('live2d-state', { detail: { hidden } }));
     }
+
+    document.getElementById('l2d-hide')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('toggle-live2d'));
+    });
+
+    try {
+      if (localStorage.getItem('l2d-hidden') === '1') setHidden(true);
+    } catch { /* 隐私模式：忽略 */ }
 
     // 页面隐藏时暂停动画
     document.addEventListener('visibilitychange', () => {
@@ -432,23 +444,31 @@ const { w: width, h: height } = live2dConfig.size;
         const entry = MODELS.find((m) => m.id === id);
         const file = entry?.file ?? `${id}.model3.json`;
         const url = `/models/${id}/${encodeURIComponent(file)}`;
-        model = await Live2DModel.from(url, { autoInteract: true });
+        model = await Live2DModel.from(url, { autoHitTest: true, autoFocus: true });
 
-        // 适配画布：按模型画布比例等比缩放，撑满挂件高度（宽高取小者，避免溢出）
-        const w = stage.clientWidth || width;
-        const h = stage.clientHeight || height;
-        const scale = Math.min(w / model.internalModel.width, h / model.internalModel.height);
+        // 适配画布：按模型画布比例等比缩放，撑满挂件高度（宽高取小者，避免溢出）。
+        // 关键：模型画布通常比挂件盒窄得多（大肥鱼 3749×7697，撑满 380 高只有 ~185 宽），
+        // 以前盒子固定 300 宽，模型两侧各空 50px，✕ 和气泡就悬在那片空白里。
+        // 这里把盒子收窄到模型真实宽度，让气泡尾巴 / 控制条都贴着模型本体。
+        const boxW = stage.clientWidth || width;
+        const boxH = stage.clientHeight || height;
+        const scale = Math.min(boxW / model.internalModel.width, boxH / model.internalModel.height);
+        const fitW = Math.max(60, Math.round(model.internalModel.width * scale));
+        rootEl.style.setProperty('--l2d-w', `${fitW}px`);
+        if (app.renderer.width !== fitW || app.renderer.height !== boxH) {
+          app.renderer.resize(fitW, boxH);
+        }
         model.scale.set(scale);
         model.anchor.set(0.5, 1);
-        model.x = w / 2;
-        model.y = h;
+        model.x = fitW / 2;
+        model.y = boxH;
 
         app.stage.addChild(model);
 
         // 点击热区互动
         model.on('hit', (hitAreas: string[]) => {
           bump();
-          say(hitAreas.includes('body') ? '唔…被戳到了！' : '在戳我呀？');
+          say(hitAreas.includes('body') ? HIT_BODY : HIT_HEAD);
         });
 
         currentModel = id;
@@ -483,7 +503,7 @@ const { w: width, h: height } = live2dConfig.size;
       scrollTick = true;
       requestAnimationFrame(() => {
         scrollTick = false;
-        if (Math.random() < 0.12) say('你在找什么呢？');
+        if (Math.random() < 0.12) say(HIT_SCROLL);
       });
     }, { passive: true });
 
@@ -521,10 +541,9 @@ const { w: width, h: height } = live2dConfig.size;
 
     // 与右下角浮动工具组的开关通信
     window.addEventListener('toggle-live2d', () => {
-      const hidden = rootEl.classList.toggle('is-hidden');
-      restore.hidden = !hidden;
-      localStorage.setItem('l2d-hidden', hidden ? '1' : '0');
-      say(hidden ? '那我先躲起来～' : '我回来啦！');
+      const hidden = !rootEl.classList.contains('is-hidden');
+      setHidden(hidden);
+      say(hidden ? HIDE_AWAY : IM_BACK);
     });
   }
 </script>

@@ -122,6 +122,35 @@ export const nav: NavItem[] = [
 ];
 
 /* ============================================================
+   各页面横幅底图
+   ============================================================ */
+export interface BannerConfig {
+  /** 图片路径（public/ 下） */
+  image: string;
+  /**
+   * background-position。横幅很矮（compact 只有 190~280px 高），cover 裁切后
+   * 只剩中间一条，默认 center 会把人物的脸切掉 —— 用纵向百分比把画面「推」到脸的位置。
+   */
+  position?: string;
+  /** 底图偏亮时压暗一档，保证反白标题可读 */
+  dim?: boolean;
+  /** 加高横幅 + 标题沉底（人物插画必开，否则脸会被居中的标题压住） */
+  tall?: boolean;
+}
+
+/**
+ * 键是页面路径（结尾斜杠可有可无）。没列出的页面（文章详情 / 归档 / 标签…）
+ * 用默认底图 /img/bg/hero-main.jpg。
+ */
+export const banners: Record<string, BannerConfig> = {
+  '/': { image: '/img/bg/hero-home.jpg', position: 'center 45%' },
+  '/blog/': { image: '/img/bg/hero-posts.jpg', position: 'center 10%', tall: true },
+  '/moments/': { image: '/img/bg/hero-moments.jpg', position: 'center 10%', tall: true },
+  '/friends/': { image: '/img/bg/hero-friends.jpg', position: 'center 24%', tall: true },
+  '/about/': { image: '/img/bg/hero-about.jpg', position: 'center 6%', tall: true, dim: true },
+};
+
+/* ============================================================
    功能开关 —— 全部可关，关闭后相关代码不打包
    ============================================================ */
 export const features = {
@@ -171,8 +200,10 @@ export const live2d = {
   ],
   /** 挂件在屏幕上的边距（px） */
   offset: { x: 24, y: 24 },
-  /** 挂件尺寸（px） */
-  size: { w: 300, h: 400 },
+  /** 挂件尺寸（px）。h 是模型撑满的高度；w 只是宽度上限 ——
+      实际宽度会在模型加载后按模型宽高比自动收窄（见 Live2DMascot），
+      所以这里给大一点也没关系，不会留出空白。 */
+  size: { w: 240, h: 380 },
   /** 是否可折叠 */
   collapsible: true,
 } as const;

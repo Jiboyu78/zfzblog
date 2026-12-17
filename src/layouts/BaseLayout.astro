@@ -12,7 +12,7 @@ import SearchDialog from '../components/SearchDialog.astro';
 import BannerStage from '../components/BannerStage.astro';
 import LeftRail from '../components/rail/LeftRail.astro';
 import RightRail from '../components/rail/RightRail.astro';
-import { site, features } from '@/config';
+import { site, features, banners } from '@/config';
 import { themeStyleText } from '@/lib/theme-css';
 
 interface Props {
@@ -26,8 +26,19 @@ interface Props {
   /**
    * 横幅。默认按 kind 推断（首页 hero，其余 compact）；
    * 传 false 关闭（写作室 / 搜索 / 404 这类不需要横幅的页面）。
+   * 底图 / 对位 / 压暗优先取这里，其次取 config 里的 banners[当前路径]。
    */
-  banner?: false | { title?: string; sub?: string; image?: string; pagefind?: boolean };
+  banner?:
+    | false
+    | {
+        title?: string;
+        sub?: string;
+        image?: string;
+        position?: string;
+        dim?: boolean;
+        tall?: boolean;
+        pagefind?: boolean;
+      };
   /**
    * 侧栏：
    *   both —— 左名片栏 + 右小部件栏（首页 / 列表 / 文章）
@@ -57,7 +68,18 @@ const showBanner = banner !== false;
 const bannerVariant = kind === 'home' ? 'hero' : 'compact';
 const bannerTitle = banner?.title ?? (kind === 'home' ? site.title : (title ?? site.title));
 const bannerSub = banner?.sub ?? (kind === 'home' ? site.description : description);
-const bannerImage = banner?.image ?? (kind === 'home' ? '/img/bg/hero-home.jpg' : '/img/bg/hero-main.jpg');
+/** 当前页面的底图配置（config.site.ts 的 banners，键为路径；结尾斜杠有无都算匹配） */
+const bannerKey = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const pageBanner = Object.entries(banners).find(
+  ([key]) => (key.replace(/\/+$/, '') || '/') === bannerKey
+)?.[1];
+const bannerImage =
+  banner?.image ??
+  pageBanner?.image ??
+  (kind === 'home' ? '/img/bg/hero-home.jpg' : '/img/bg/hero-main.jpg');
+const bannerPosition = banner?.position ?? pageBanner?.position;
+const bannerDim = banner?.dim ?? pageBanner?.dim ?? false;
+const bannerTall = banner?.tall ?? pageBanner?.tall ?? false;
 
 // ── 侧栏 ──
 const railMode = rail ?? (kind === 'home' || kind === 'list' || kind === 'post' ? 'both' : 'left');
@@ -144,6 +166,9 @@ const shellClass = showRightRail
           title={bannerTitle}
           sub={bannerSub}
           image={bannerImage}
+          position={bannerPosition}
+          dim={bannerDim}
+          tall={bannerTall}
           pagefind={banner?.pagefind}
         />
       )

@@ -13,6 +13,15 @@ interface Props {
   sub?: string;
   /** 背景图 */
   image?: string;
+  /** 背景图对位（默认 center）。矮横幅靠它把人物的脸留在画面里 */
+  position?: string;
+  /** 底图偏亮时压暗一档，保证反白标题可读 */
+  dim?: boolean;
+  /**
+   * 加高横幅 + 标题沉底。人物插画（16:9）在默认的矮横幅里只能露出中间一条，
+   * 脸必然被居中的标题压住；加高后脸留在上半部，标题落在下方。
+   */
+  tall?: boolean;
   /** 底部波浪（默认仅 hero） */
   waves?: boolean;
   /** 滚动提示（默认仅 hero） */
@@ -26,6 +35,9 @@ const {
   title,
   sub,
   image = '/img/bg/hero-main.jpg',
+  position = 'center',
+  dim = false,
+  tall = false,
   waves = variant === 'hero',
   cue = variant === 'hero',
   pagefind = false,
@@ -35,8 +47,11 @@ const titleMeta = pagefind ? { 'data-pagefind-meta': 'title' } : {};
 const subMeta = pagefind ? { 'data-pagefind-meta': 'description' } : {};
 ---
 
-<section class={`m3-banner m3-banner--${variant}`}>
-  <div class="m3-banner__bg" style={`background-image:url('${image}')`}></div>
+<section class={`m3-banner m3-banner--${variant}${dim ? ' m3-banner--dim' : ''}${tall ? ' m3-banner--tall' : ''}`}>
+  <div
+    class="m3-banner__bg"
+    style={`background-image:url('${image}');background-position:${position}`}
+  ></div>
   <div class="m3-banner__scrim"></div>
 
   <div class="m3-banner__content">
@@ -56,13 +71,28 @@ const subMeta = pagefind ? { 'data-pagefind-meta': 'description' } : {};
   }
 
   {
+    /* 三层水面：每层是一条「两个周期」的周期曲线（viewBox 宽 2880 = 2 × 1440），
+       配合 CSS 把整条曲线向左平移一个周期（-50% 自身宽度），首尾严丝合缝，
+       于是可以无限循环地「流动」而不跳帧。
+       每层的波长 / 振幅 / 速度 / 方向都不同，叠加出近快远慢的视差；
+       外层 div 负责水平漂移（linear），内层 svg 负责上下起伏（ease-in-out）。 */
     waves && (
       <div class="m3-banner__waves" aria-hidden="true">
-        <svg viewBox="0 0 1440 96" preserveAspectRatio="none">
-          <path d="M0,32 C240,80 480,-8 720,32 C960,80 1200,-8 1440,32 L1440,96 L0,96 Z" />
-          <path d="M0,56 C240,8 480,88 720,56 C960,8 1200,88 1440,56 L1440,96 L0,96 Z" />
-          <path d="M0,64 C240,96 480,40 720,64 C960,96 1200,40 1440,64 L1440,96 L0,96 Z" />
-        </svg>
+        <div class="m3-wave m3-wave--back">
+          <svg viewBox="0 0 2880 120" preserveAspectRatio="none">
+            <path d="M0,46 C240,18 480,18 720,46 S1200,74 1440,46 S1920,18 2160,46 S2640,74 2880,46 V120 H0 Z" />
+          </svg>
+        </div>
+        <div class="m3-wave m3-wave--mid">
+          <svg viewBox="0 0 2880 120" preserveAspectRatio="none">
+            <path d="M0,62 C200,40 520,40 720,62 S1240,84 1440,62 S1960,40 2160,62 S2680,84 2880,62 V120 H0 Z" />
+          </svg>
+        </div>
+        <div class="m3-wave m3-wave--front">
+          <svg viewBox="0 0 2880 120" preserveAspectRatio="none">
+            <path d="M0,80 C300,64 480,64 720,80 S1140,96 1440,80 S1920,64 2160,80 S2580,96 2880,80 V120 H0 Z" />
+          </svg>
+        </div>
       </div>
     )
   }

@@ -97,7 +97,27 @@ import { features } from '@/config';
   });
 
   // Live2D 开关（与看板娘组件通过 CustomEvent 通信）
-  document.getElementById('btn-live2d')?.addEventListener('click', () => {
+  const l2dBtn = document.getElementById('btn-live2d');
+  /** 按钮状态跟随看板娘：隐藏时变灰 + 提示改成「唤回」 */
+  const syncL2d = (hidden: boolean) => {
+    if (!l2dBtn) return;
+    l2dBtn.classList.toggle('is-off', hidden);
+    l2dBtn.setAttribute('aria-pressed', String(!hidden));
+    l2dBtn.title = hidden ? '唤回看板娘' : '隐藏看板娘';
+  };
+  try {
+    syncL2d(localStorage.getItem('l2d-hidden') === '1');
+  } catch { /* 隐私模式：忽略 */ }
+  window.addEventListener('live2d-state', (e) => {
+    syncL2d(!!(e as CustomEvent).detail?.hidden);
+  });
+  l2dBtn?.addEventListener('click', () => {
     window.dispatchEvent(new CustomEvent('toggle-live2d'));
   });
 </script>
+
+<style>
+  /* 看板娘已隐藏：按钮变淡，提示这是「唤回」而不是「隐藏」 */
+  .m3-fab.is-off { opacity: 0.55; }
+  .m3-fab.is-off:hover { opacity: 1; }
+</style>
