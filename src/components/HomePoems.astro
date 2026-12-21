@@ -1,0 +1,76 @@
+---
+import { poems } from '@/config/poems';
+---
+
+{poems.length > 0 && (
+  <button class="home-poems" type="button" title="下一句" data-no-translate lang="zh-CN">
+    {poems.map((line, i) => <span aria-hidden={i !== 0}>{line}</span>)}
+  </button>
+)}
+
+<script>
+  const carousel = document.querySelector<HTMLButtonElement>('.home-poems');
+  if (carousel && carousel.children.length > 1) {
+    const lines = carousel.children;
+    let current = 0;
+    let timer: number | undefined;
+
+    function next() {
+      lines[current].setAttribute('aria-hidden', 'true');
+      current = (current + 1) % lines.length;
+      lines[current].setAttribute('aria-hidden', 'false');
+    }
+
+    function schedule() {
+      window.clearInterval(timer);
+      if (!document.hidden && document.documentElement.dataset.motion !== 'reduced') {
+        timer = window.setInterval(next, 6000);
+      }
+    }
+
+    carousel.addEventListener('click', () => {
+      next();
+      schedule();
+    });
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('motion-change', schedule);
+    schedule();
+  }
+</script>
+
+<style>
+  /* 常用的 12 句只加载小字库，追加诗句用到新字时再加载完整字库。 */
+  @font-face {
+    font-family: 'Long Cang';
+    src: url('/fonts/long-cang-poems.woff2') format('woff2');
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Long Cang Full';
+    src: url('/fonts/long-cang.woff2') format('woff2');
+    font-display: swap;
+  }
+
+  .home-poems {
+    display: grid;
+    place-items: center;
+    max-width: 100%;
+    font: 400 clamp(19px, 3vw, 26px) / 1.6 'Long Cang', 'Long Cang Full', 'Kaiti SC', KaiTi, cursive;
+    letter-spacing: 0.01em;
+    color: #fff;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 65%);
+  }
+  /* 让最长的诗句撑开高度，切换时标题始终保持在同一位置。 */
+  .home-poems span {
+    grid-area: 1 / 1;
+    text-wrap: balance;
+    line-break: strict;
+    transition: opacity 450ms ease 450ms;
+  }
+  .home-poems span[aria-hidden='true'] {
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+    transition-delay: 0s;
+  }
+</style>

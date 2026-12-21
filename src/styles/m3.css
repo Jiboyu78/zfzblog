@@ -248,7 +248,24 @@
     overflow: hidden;
     color: #fff;
   }
-  .m3-banner--hero { min-height: clamp(380px, 58vh, 600px); }
+  @font-face {
+    font-family: 'Playball';
+    src: url('/fonts/playball-latin.woff2') format('woff2');
+    font-display: swap;
+  }
+  .m3-banner--hero {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .m3-banner--hero .m3-banner__content {
+    padding-block: 64px;
+    gap: 16px;
+  }
+  .m3-banner--hero .m3-banner__title {
+    font: 700 clamp(42px, 6vw, 72px) / 1.2 'Playball', cursive;
+    letter-spacing: -1px;
+    text-shadow: 0 3px 6px rgb(0 0 0 / 35%);
+  }
   .m3-banner--compact { min-height: clamp(190px, 26vh, 280px); }
 
   .m3-banner__bg {
@@ -407,6 +424,22 @@
     .m3-banner__cue { bottom: 116px; }
     .m3-banner__waves { height: 96px; }
     .m3-wave { height: 126px; }
+  }
+  @media (max-height: 520px) {
+    .m3-banner__cue { bottom: 36px; }
+    .m3-banner__waves { height: 44px; }
+    .m3-wave { height: 56px; }
+  }
+  html:not(.is-scrolled) .kind-home #btn-top { display: none; }
+  /* 窄屏首屏让出诗句的位置，向下滚动后恢复挂件和开关。 */
+  @media (max-width: 640px) and (max-height: 820px),
+         (min-width: 641px) and (max-width: 1100px) and (max-height: 1100px) {
+    html:not(.is-scrolled) .kind-home .live2d-root { visibility: hidden; }
+    html:not(.is-scrolled) .kind-home #btn-live2d { display: none; }
+  }
+  @media (max-width: 420px) {
+    .kind-home .m3-brand span:last-child { display: none; }
+    .kind-home .m3-topbar__inner { padding-inline: 8px; }
   }
 
   /* ── 名片（左栏第一张卡） ── */

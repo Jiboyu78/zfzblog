@@ -9,6 +9,7 @@ import Live2DMascot from '../components/Live2DMascot.astro';
 import PetalLayer from '../components/PetalLayer.astro';
 import ScrollProgress from '../components/ScrollProgress.astro';
 import SearchDialog from '../components/SearchDialog.astro';
+import HomePoems from '../components/HomePoems.astro';
 import BannerStage from '../components/BannerStage.astro';
 import LeftRail from '../components/rail/LeftRail.astro';
 import RightRail from '../components/rail/RightRail.astro';
@@ -67,7 +68,7 @@ const themeCss = themeStyleText();
 const showBanner = banner !== false;
 const bannerVariant = kind === 'home' ? 'hero' : 'compact';
 const bannerTitle = banner?.title ?? (kind === 'home' ? site.title : (title ?? site.title));
-const bannerSub = banner?.sub ?? (kind === 'home' ? site.description : description);
+const bannerSub = banner?.sub ?? (kind === 'home' ? undefined : description);
 /** 当前页面的底图配置（config.site.ts 的 banners，键为路径；结尾斜杠有无都算匹配） */
 const bannerKey = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const pageBanner = Object.entries(banners).find(
@@ -170,7 +171,9 @@ const shellClass = showRightRail
           dim={bannerDim}
           tall={bannerTall}
           pagefind={banner?.pagefind}
-        />
+        >
+          {kind === 'home' && <HomePoems />}
+        </BannerStage>
       )
     }
 
