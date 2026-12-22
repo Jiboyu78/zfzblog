@@ -23,7 +23,6 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
         loading="eager"
       />
       <h2 class="ab-name">{site.author}</h2>
-      <p class="ab-bio">{site.bio}</p>
       <div class="ab-socials">
         {
           socialList.map((s) => (
@@ -117,11 +116,6 @@ const socialList = socialKeys.map((k) => ({ key: k, ...social[k], ...socialIcons
     font: var(--m3-type-headline-sm);
     font-weight: 700;
     color: var(--m3-on-surface);
-  }
-  .ab-bio {
-    margin: 0;
-    font: var(--m3-type-body-lg);
-    color: var(--m3-on-surface-variant);
   }
   .ab-socials { display: flex; gap: 8px; margin-top: 8px; }
   /* 图标用各平台品牌色；悬停只换边框颜色（与页脚社交按钮一致），不铺底色 */

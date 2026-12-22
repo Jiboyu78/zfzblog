@@ -26,6 +26,7 @@ const ROOT = join(fileURLToPath(import.meta.url), '../../');
 const DIST = join(ROOT, 'dist');
 const OUT_DIR = join(DIST, 'en');
 const CACHE_FILE = join(ROOT, 'src/data/cache/translations-en.json');
+const BASE_TRANSLATIONS = join(ROOT, 'src/data/translations-en.json');
 const UI_DICT_FILE = join(ROOT, 'src/data/i18n-ui-en.json');
 
 const SKIP = process.env.SKIP_TRANSLATE === '1';
@@ -43,10 +44,12 @@ const SITE = (() => {
 
 /* ───────────────────────── 缓存 ───────────────────────── */
 function loadCache() {
+  // 新检出的仓库复用已有译文，后续生成的缓存只写入本地。
+  const base = JSON.parse(readFileSync(BASE_TRANSLATIONS, 'utf8'));
   try {
-    return JSON.parse(readFileSync(CACHE_FILE, 'utf8'));
+    return { ...base, ...JSON.parse(readFileSync(CACHE_FILE, 'utf8')) };
   } catch {
-    return {};
+    return base;
   }
 }
 function saveCache(cache) {

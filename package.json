@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "npm run prebuild && npm run generate",
     "dev": "astro dev",
+    "prestart": "npm run predev",
     "start": "astro dev",
     "build": "npm run generate && astro build && npm run og && npm run translate && npm run pagefind",
     "generate": "npm run generate:summaries && npm run generate:similarities",
