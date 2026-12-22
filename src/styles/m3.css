@@ -262,9 +262,28 @@
     gap: 16px;
   }
   .m3-banner--hero .m3-banner__title {
+    --hero-title-shadow:
+      1px 1px 0 rgb(40 21 54 / 70%),
+      2px 2px 0 rgb(40 21 54 / 60%),
+      3px 3px 0 rgb(40 21 54 / 50%),
+      0 4px 10px rgb(0 0 0 / 60%);
     font: 700 clamp(42px, 6vw, 72px) / 1.2 'Playball', cursive;
     letter-spacing: -1px;
-    text-shadow: 0 3px 6px rgb(0 0 0 / 35%);
+    text-shadow: var(--hero-title-shadow);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    html:not([data-motion='reduced']) .m3-banner--hero .m3-banner__title:hover {
+      animation: m3-title-flicker 1.6s steps(1) infinite;
+    }
+    html[data-motion='subtle'] .m3-banner--hero .m3-banner__title:hover {
+      animation-duration: 2.4s;
+    }
+  }
+  @keyframes m3-title-flicker {
+    0%, 100% { text-shadow: 3px 0 #ff7263, var(--hero-title-shadow); }
+    25% { text-shadow: -2px -2px #ffd166, var(--hero-title-shadow); }
+    50% { text-shadow: 0 2px #a4ec80, var(--hero-title-shadow); }
+    75% { text-shadow: 2px -3px #65e4d6, var(--hero-title-shadow); }
   }
   .m3-banner--compact { min-height: clamp(190px, 26vh, 280px); }
 

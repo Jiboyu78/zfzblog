@@ -24,7 +24,7 @@ import { poems } from '@/config/poems';
     function schedule() {
       window.clearInterval(timer);
       if (!document.hidden && document.documentElement.dataset.motion !== 'reduced') {
-        timer = window.setInterval(next, 6000);
+        timer = window.setInterval(next, 5000);
       }
     }
 
