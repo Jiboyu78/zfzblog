@@ -4,10 +4,10 @@
  *
  * 设计要点（都是实战里踩过的坑）：
  * 1. 懒加载：等 window.load + requestIdleCallback 后才加载 Pixi，不抢首屏带宽
- * 2. 降级链：WebGL 不可用 → 静态立绘；模型加载失败 → 隐藏组件，绝不白屏
+ * 2. 降级链：WebGL 不可用 → 静态立绘；模型加载失败 → 静态立绘
  * 3. 性能：空闲帧率限制 30fps，交互时提到 60fps；页面隐藏时暂停 Ticker
  * 4. 事件去重：每次初始化前解绑旧监听，避免切换模型后回调叠加
- * 5. 移动端：touch-action: none 防手势冲突；限制交互热区范围
+ * 5. 移动端：取景框随屏幕等比缩小
  * 6. 构建期探测：Cubism Core 是 Live2D Inc. 的专有软件，禁止再分发，
  *    大多数站点根本没有它。与其在运行时反复请求一个 404，
  *    不如构建时直接探测 —— 缺资源就完全不发起 Live2D 请求，走静态立绘。
@@ -57,12 +57,14 @@ const { w: width, h: height } = live2dConfig.size;
 <div
   id="live2d-root"
   class="live2d-root no-print"
-  style={`--l2d-w:${width}px;--l2d-h:${height}px`}
+  style={`--l2d-w:${width}px;aspect-ratio:${width}/${height}`}
   data-default={defaultModel}
   data-models={JSON.stringify(models)}
   data-enabled={live2dEnabled ? 'true' : 'false'}
 >
-  <div id="live2d-stage" class="stage" aria-hidden="true"></div>
+  <div class="stage" aria-hidden="true">
+    <canvas id="live2d-stage" width={width * 2} height={height * 2}></canvas>
+  </div>
 
   {/* 说话气泡：挂在挂件盒正上方，尾巴指向模型头部 */}
   <div id="live2d-bubble" class="bubble" role="status" aria-live="polite"></div>
@@ -74,24 +76,16 @@ const { w: width, h: height } = live2dConfig.size;
   </div>
 
   {/* 静态降级立绘（WebGL 不可用 / 无 Cubism Core 时显示） */}
-  <img id="l2d-fallback" class="fallback-img" src={fallbackSrc} alt="看板娘" hidden={live2dEnabled} />
+  <img id="l2d-fallback" class="fallback-img" src={fallbackSrc} alt="看板娘" />
 </div>
 
 <style>
-  /* 挂件盒紧贴右下角悬浮按钮组的正上方（按钮组顶边在 76px 处），
-     模型脚底正好落在盒底 —— 看起来是「站在按钮上面」，而不是飘在半空。
-     宽度由 --l2d-w 给定：模型加载完成后会按模型真实宽高比把盒子收窄（见脚本），
-     这样气泡 / ✕ 都贴着模型本身，不会像以前那样悬在一大片空白里。 */
   .live2d-root {
     position: fixed;
     right: 16px;
     bottom: 88px;
     z-index: 45;
-    /* 宽高由根元素内联的 --l2d-w/--l2d-h 给定（Astro 不支持 v-bind，写了会被静默
-       丢弃，导致 stage/canvas 塌成 0×0 —— 看板娘整个不可见）。
-       用 CSS 变量而非直接内联宽高，是为了让下方移动端 media query 还能覆盖。 */
-    width: var(--l2d-w, 200px);
-    height: var(--l2d-h, 380px);
+    width: min(var(--l2d-w), 17vw, 27dvh);
     pointer-events: none;
     transition: opacity 0.45s var(--t-ease), transform 0.45s var(--t-ease), visibility 0s linear 0s;
   }
@@ -103,39 +97,36 @@ const { w: width, h: height } = live2dConfig.size;
   }
   /* 隐藏后子元素也必须停止拦截点击（否则一块看不见的区域会吃掉页面点击） */
   .live2d-root.is-hidden .stage,
-  .live2d-root.is-hidden .controls,
-  .live2d-root.is-hidden .fallback-img { pointer-events: none; }
+  .live2d-root.is-hidden .controls { pointer-events: none; }
 
   .stage {
     position: absolute;
     inset: 0;
     pointer-events: auto;
-    cursor: grab;
-    touch-action: none;
+    cursor: pointer;
+    mask-image: linear-gradient(to bottom, #000 88%, transparent);
   }
-  .stage:active { cursor: grabbing; }
   .stage canvas { display: block; width: 100%; height: 100%; }
 
   .fallback-img {
     position: absolute;
-    bottom: 0;
+    top: 2%;
     left: 50%;
     transform: translateX(-50%);
-    height: 92%;
-    width: auto;
-    pointer-events: auto;
-    opacity: 0.94;
+    width: 86%;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, #000 84%, transparent);
     filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.18));
   }
 
-  /* 气泡：贴在模型头顶上方，右边缘与挂件盒对齐（不会溢出视口右缘），
-     尾巴指向模型头部（挂件盒水平中线）。 */
   .bubble {
     position: absolute;
-    bottom: calc(100% - 4px);
-    right: 0;
+    bottom: calc(100% + 10px);
+    left: 50%;
     width: max-content;
-    max-width: min(240px, calc(100vw - 32px));
+    max-width: min(240px, 100% + 12px);
+    text-align: center;
+    text-wrap: balance;
     padding: 8px 12px;
     font: var(--m3-type-body-md);
     color: var(--m3-on-surface);
@@ -143,18 +134,17 @@ const { w: width, h: height } = live2dConfig.size;
     border-radius: var(--m3-shape-m);
     box-shadow: var(--t-shadow-float);
     opacity: 0;
-    transform: translateY(6px) scale(0.96);
-    transform-origin: 100% 100%;
+    transform: translate(-50%, 6px) scale(0.96);
+    transform-origin: 50% 100%;
     transition: opacity 0.28s var(--t-ease), transform 0.28s var(--t-ease);
     pointer-events: none;
   }
-  .bubble.is-visible { opacity: 1; transform: none; }
+  .bubble.is-visible { opacity: 1; transform: translateX(-50%); }
   .bubble::after {
     content: '';
     position: absolute;
     top: 100%;
-    /* 尾巴落在模型头部正上方；气泡比盒子窄时退到气泡内侧，绝不脱体 */
-    right: min(calc(var(--l2d-w, 200px) / 2 - 7px), calc(100% - 22px));
+    left: calc(50% - 7px);
     border: 7px solid transparent;
     border-top-color: var(--m3-surface-container-high);
     border-bottom-width: 0;
@@ -210,12 +200,9 @@ const { w: width, h: height } = live2dConfig.size;
     transform: scale(1.08);
   }
 
-  @media (max-width: 640px) {
-    /* 窄屏上把挂件整体缩小（宽度用 max-width 收口：模型加载后 JS 会把 --l2d-w
-       收窄到模型真实宽度，max-width 不会和它打架，canvas 也就不会被拉伸）。 */
-    .live2d-root { max-width: 120px; height: 200px; right: 6px; bottom: 84px; }
-    .fallback-img { height: 88%; }
-    .bubble { max-width: min(180px, calc(100vw - 24px)); padding: 6px 10px; font: var(--m3-type-body-sm); }
+  @media (max-width: 1100px) {
+    .live2d-root { width: min(var(--l2d-w), 144px, 36vw, 25dvh); right: 10px; bottom: 84px; }
+    .bubble { padding: 6px 10px; font: var(--m3-type-body-sm); }
   }
 </style>
 
@@ -238,7 +225,7 @@ const { w: width, h: height } = live2dConfig.size;
   const ENABLED = document.getElementById('live2d-root')?.dataset.enabled === 'true';
 
   const root = document.getElementById('live2d-root');
-  const stage = document.getElementById('live2d-stage');
+  const canvas = document.querySelector<HTMLCanvasElement>('#live2d-stage');
   const bubble = document.getElementById('live2d-bubble');
   const fallback = document.getElementById('l2d-fallback') as HTMLImageElement;
 
@@ -307,6 +294,12 @@ const { w: width, h: height } = live2dConfig.size;
     const g = GREETINGS.find((x) => h < x.max);
     say(g ? g.text : WELCOME_BACK);
   }
+
+  // 大肥鱼没有定义 Cubism HitAreas，按半身画面的高度区分头部和身体。
+  canvas?.addEventListener('click', (event) => {
+    const bounds = canvas.getBoundingClientRect();
+    say(event.clientY - bounds.top < bounds.height * 0.52 ? HIT_HEAD : HIT_BODY);
+  });
 
   // ── WebGL 能力检测 ────────────────────────────────────────
   function webglSupported(): boolean {
@@ -382,7 +375,7 @@ const { w: width, h: height } = live2dConfig.size;
     }
 
     async function loadModel(id: string) {
-      if (!stage) return;
+      if (!canvas) return;
       switching = true;
       try {
         // __LIVE2D_ENABLED__ 是构建期常量（见 astro.config.mjs）。
@@ -406,31 +399,31 @@ const { w: width, h: height } = live2dConfig.size;
         if (!app) {
           app = new PIXI.Application();
           await app.init({
-            width: stage.clientWidth || 200,
-            height: stage.clientHeight || 260,
+            // Cubism 按渲染器尺寸设置 WebGL 视口。统一使用双倍像素画布，由 CSS 等比缩放。
+            canvas,
+            width: canvas.width,
+            height: canvas.height,
+            resolution: 1,
             backgroundAlpha: 0,
             // 模型贴图的透明区带白 RGB，按预乘 alpha 合成会整块渗出白底；
             // 告诉合成器按直通 alpha 处理，透明区（alpha=0）就不会被算成白色。
             premultipliedAlpha: false,
             antialias: true,
-            resolution: Math.min(window.devicePixelRatio || 1, 2),
-            autoDensity: true,
           });
           (window as any).PIXI = PIXI;
           (window as any).__l2dApp = app;
-          stage.appendChild(app.canvas);
 
           // 空闲时 30fps，交互时 60fps
-          const origTick = app.ticker.maxFPS;
           app.ticker.maxFPS = 30;
           let interacting = false;
           const bump = () => {
             if (interacting) return;
             interacting = true;
             app.ticker.maxFPS = 60;
-            setTimeout(() => { app.ticker.maxFPS = origTick; interacting = false; }, 1600);
+            setTimeout(() => { app.ticker.maxFPS = 30; interacting = false; }, 1600);
           };
-          app.canvas.addEventListener('pointermove', bump, { passive: true });
+          canvas.addEventListener('pointermove', bump, { passive: true });
+          canvas.addEventListener('pointerdown', bump, { passive: true });
         }
 
         if (model) {
@@ -444,32 +437,23 @@ const { w: width, h: height } = live2dConfig.size;
         const entry = MODELS.find((m) => m.id === id);
         const file = entry?.file ?? `${id}.model3.json`;
         const url = `/models/${id}/${encodeURIComponent(file)}`;
-        model = await Live2DModel.from(url, { autoHitTest: true, autoFocus: true });
+        model = await Live2DModel.from(url, { autoHitTest: false, autoFocus: true });
 
-        // 适配画布：按模型画布比例等比缩放，撑满挂件高度（宽高取小者，避免溢出）。
-        // 关键：模型画布通常比挂件盒窄得多（大肥鱼 3749×7697，撑满 380 高只有 ~185 宽），
-        // 以前盒子固定 300 宽，模型两侧各空 50px，✕ 和气泡就悬在那片空白里。
-        // 这里把盒子收窄到模型真实宽度，让气泡尾巴 / 控制条都贴着模型本体。
-        const boxW = stage.clientWidth || width;
-        const boxH = stage.clientHeight || height;
-        const scale = Math.min(boxW / model.internalModel.width, boxH / model.internalModel.height);
-        const fitW = Math.max(60, Math.round(model.internalModel.width * scale));
-        rootEl.style.setProperty('--l2d-w', `${fitW}px`);
-        if (app.renderer.width !== fitW || app.renderer.height !== boxH) {
-          app.renderer.resize(fitW, boxH);
+        const { width, height } = app.screen;
+        if (id === 'dafeiyu') {
+          // 49 个遮罩分到四张纹理，避免面部和衣袖出现遮罩串色。
+          model.internalModel.renderer.initialize(model.internalModel.coreModel, 4);
+          // 跳过原画顶部的透明留白，取头饰到腰线这一段。
+          model.anchor.set(0.5, 0.085);
+          model.scale.set(height / (model.internalModel.height * 0.35));
+          model.position.set(width / 2, 0);
+        } else {
+          model.anchor.set(0.5, 1);
+          model.scale.set(Math.min(width / model.internalModel.width, height / model.internalModel.height));
+          model.position.set(width / 2, height);
         }
-        model.scale.set(scale);
-        model.anchor.set(0.5, 1);
-        model.x = fitW / 2;
-        model.y = boxH;
-
         app.stage.addChild(model);
-
-        // 点击热区互动
-        model.on('hit', (hitAreas: string[]) => {
-          bump();
-          say(hitAreas.includes('body') ? HIT_BODY : HIT_HEAD);
-        });
+        fallback.hidden = true;
 
         currentModel = id;
         localStorage.setItem('l2d-model', id);
@@ -518,7 +502,7 @@ const { w: width, h: height } = live2dConfig.size;
       }
       if (!webglSupported()) {
         console.info('[live2d] WebGL 不可用，使用静态立绘');
-        if (fallback) fallback.hidden = false;
+        greet();
         return;
       }
       loadModel(currentModel);
