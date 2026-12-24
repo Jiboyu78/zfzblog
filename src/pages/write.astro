@@ -1,13 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { categories } from '@/config';
 
 /**
  * 写作台（/write/）
  *
  * 纯前端、零后端：表单化 frontmatter + Markdown 编辑 + 实时预览 + 草稿自动保存，
- * 导出 .md 放进 src/content/blog/ 即可发布；想直接提交到 GitHub 就走 /admin/。
+ * 文章文件保存在 src/content/blog/，也可通过 /admin/ 提交到 GitHub。
  */
-const categories = ['OI', 'AI', '工程', '随笔', '比赛'];
 const aiTags = [
   { value: 'human', label: '🖊 人类手写' },
   { value: 'co', label: '✧ 与 AI 合写' },
@@ -28,8 +28,8 @@ const aiTags = [
       <div class="wp-head__text">
         <h1 class="wp-title">✍️ 写作台</h1>
         <p class="wp-sub">
-          在这里写完，导出 <code>.md</code> 放进 <code>src/content/blog/</code> 就能发布；
-          懒得碰文件的话，去 <a href="/admin/">在线写作后台</a> 直接提交到 GitHub。
+          导出 <code>.md</code> 后，把文件放进 <code>src/content/blog/</code> 并推送到 GitHub。
+          也可以去 <a href="/admin/">在线写作后台</a> 直接提交。
         </p>
       </div>
       <div class="wp-head__side">
@@ -119,8 +119,7 @@ const aiTags = [
             <span class="wp-toolbar__spacer"></span>
             <span class="wp-count" id="md-count">0 字</span>
           </div>
-          <!-- 编辑器挂载点：OiEditor（marked 实时预览，~64KB）注入于此 -->
-          <div id="editor-mount" class="wp-editor-mount"></div>
+          <textarea id="f-body" class="oi-editor-textarea" spellcheck="false" aria-label="Markdown 编辑器"></textarea>
           <noscript><p class="wp-noscript">编辑器需要启用 JavaScript。</p></noscript>
         </div>
 
@@ -132,11 +131,12 @@ const aiTags = [
           <button class="wp-btn wp-btn--ghost" id="btn-reset">清空</button>
         </div>
 
+        <textarea id="copy-output" aria-label="复制全文" readonly hidden></textarea>
         <div class="wp-tip" id="export-tip" hidden>
           <strong>✓ 已生成 .md</strong>
           <p>
             把下载的文件放进项目的 <code>src/content/blog/</code> 目录，
-            <code>npm run dev</code> 即可预览、<code>npm run build</code> 即可发布；
+            <code>npm run dev</code> 即可预览、<code>npm run build</code> 生成发布文件，
             或者打开 <a href="/admin/">在线写作后台</a>，把内容粘进去直接提交。
           </p>
         </div>
@@ -175,7 +175,7 @@ const aiTags = [
             <tr><td><code>description</code></td><td>否</td><td>摘要，用于列表卡片与 SEO，最长 200</td></tr>
             <tr><td><code>updatedDate</code></td><td>否</td><td>更新日期，会显示在文末</td></tr>
             <tr><td><code>tags</code></td><td>否</td><td>标签数组，用于标签云</td></tr>
-            <tr><td><code>category</code></td><td>否</td><td>分类：OI / AI / 工程 / 随笔 / 比赛</td></tr>
+            <tr><td><code>category</code></td><td>否</td><td>分类 {categories.join(' / ')}</td></tr>
             <tr><td><code>aiTag</code></td><td>否</td><td>AI 创作标签：human / co / ai</td></tr>
             <tr><td><code>cover</code></td><td>否</td><td>封面图路径（优先于随机图库）</td></tr>
             <tr><td><code>featured</code></td><td>否</td><td>是否在首页精选区展示</td></tr>
@@ -424,8 +424,7 @@ const aiTags = [
     color: var(--m3-on-surface-variant);
     white-space: nowrap;
   }
-  /* textarea 由 editor.js 在运行时创建，作用域样式够不到它，必须 :global */
-  :global(.wp-editor-mount .oi-editor-textarea) {
+  .oi-editor-textarea {
     display: block;
     width: 100%;
     min-height: 420px;
@@ -594,501 +593,6 @@ const aiTags = [
   }
 </style>
 
-<script is:inline src="/editor/editor.js"></script>
-
 <script>
-  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
-
-  const title = $<HTMLInputElement>('#f-title');
-  const desc = $<HTMLTextAreaElement>('#f-desc');
-  const tags = $<HTMLInputElement>('#f-tags');
-  const cover = $<HTMLInputElement>('#f-cover');
-  const category = $<HTMLSelectElement>('#f-category');
-  const aiTag = $<HTMLSelectElement>('#f-ai');
-  const date = $<HTMLInputElement>('#f-date');
-  const featured = $<HTMLInputElement>('#f-featured');
-  const draft = $<HTMLInputElement>('#f-draft');
-
-  const previewBody = $('#preview-area');
-  const pvTitle = $('#pv-title');
-  const pvMeta = $('#pv-meta');
-  const pvDesc = $('#pv-desc');
-  const pvEmpty = $('#pv-empty');
-  const pvScroll = $('#pv-scroll');
-  const pvMode = $('#pv-mode');
-  const count = $('#md-count');
-  const statusEl = $('#wp-status');
-  const mountEl = $('#editor-mount');
-  const grid = $('#wp-grid');
-
-  const DRAFT_KEY = 'editor:draft:current';
-  const CATEGORIES = ['OI', 'AI', '工程', '随笔', '比赛'];
-  const AI_TAGS = ['human', 'co', 'ai'];
-
-  /** 编辑器实例（由 /editor/editor.js 提供；加载失败时降级为原生 textarea） */
-  let editor: any = null;
-
-  const today = () => new Date().toISOString().slice(0, 10);
-  date.value = today();
-
-  const bodyValue = (): string => (editor ? editor.value : '');
-
-  function setStatus(text: string, saved = false) {
-    if (!statusEl) return;
-    statusEl.textContent = text;
-    statusEl.classList.toggle('is-saved', saved);
-  }
-
-  function parseTags(raw: string): string[] {
-    return raw
-      .split(/[,，]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  /** 预览区顶部的元信息行（标题 / 日期 / 分类 / 标签） */
-  function renderMeta() {
-    pvTitle.textContent = title.value.trim() || '预览标题';
-    const bits: string[] = [];
-    if (date.value) bits.push(date.value);
-    if (category.value) bits.push(category.value);
-    const tg = parseTags(tags.value);
-    if (tg.length) bits.push(tg.map((t) => `#${t}`).join(' '));
-    if (draft.checked) bits.push('草稿');
-    if (featured.checked) bits.push('精选');
-    pvMeta.textContent = bits.join(' · ');
-    pvMeta.hidden = bits.length === 0;
-    const d = desc.value.trim();
-    pvDesc.textContent = d;
-    pvDesc.hidden = !d;
-  }
-
-  function updateCount() {
-    const text = bodyValue();
-    const chars = text.replace(/\s/g, '').length;
-    const minutes = Math.max(1, Math.round(chars / 400));
-    count.textContent = `${chars} 字 · 约 ${minutes} 分钟`;
-    pvEmpty.hidden = text.trim().length > 0;
-  }
-
-  // ── 草稿：每次改动后节流写入 localStorage ──────────────────
-  let saveTimer = 0;
-  function scheduleSave() {
-    clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(saveDraft, 600);
-  }
-
-  function currentDoc() {
-    return {
-      title: title.value,
-      date: date.value,
-      description: desc.value,
-      category: category.value,
-      tags: tags.value,
-      cover: cover.value,
-      aiTag: aiTag.value,
-      body: bodyValue(),
-      draft: draft.checked,
-      featured: featured.checked,
-    };
-  }
-
-  function saveDraft() {
-    clearTimeout(saveTimer);
-    try {
-      localStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({ doc: currentDoc(), updatedAt: Date.now() })
-      );
-      setStatus(`草稿已保存 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`, true);
-    } catch {
-      setStatus('草稿无法保存（浏览器禁用了本地存储）');
-    }
-  }
-
-  /** 读回草稿，返回正文（没有草稿返回 null） */
-  function loadDraft(): string | null {
-    try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (!raw) return null;
-      const { doc } = JSON.parse(raw);
-      if (!doc) return null;
-      title.value = doc.title || '';
-      if (doc.date) date.value = doc.date;
-      desc.value = doc.description || '';
-      if (CATEGORIES.includes(doc.category)) category.value = doc.category;
-      tags.value = doc.tags || '';
-      cover.value = doc.cover || '';
-      if (AI_TAGS.includes(doc.aiTag)) aiTag.value = doc.aiTag;
-      draft.checked = !!doc.draft;
-      featured.checked = !!doc.featured;
-      setStatus('已恢复上次草稿', true);
-      return typeof doc.body === 'string' ? doc.body : '';
-    } catch {
-      return null;
-    }
-  }
-
-  // ── 编辑器 ────────────────────────────────────────────────
-  /** 编辑区与预览区按比例同步滚动（互相不会触发死循环） */
-  let syncing = false;
-  function syncScroll(from: HTMLElement, to: HTMLElement) {
-    if (syncing) return;
-    const maxFrom = from.scrollHeight - from.clientHeight;
-    const maxTo = to.scrollHeight - to.clientHeight;
-    if (maxFrom <= 0 || maxTo <= 0) return;
-    syncing = true;
-    to.scrollTop = (from.scrollTop / maxFrom) * maxTo;
-    requestAnimationFrame(() => {
-      syncing = false;
-    });
-  }
-
-  function initEditor(initial: string) {
-    const onChange = () => {
-      updateCount();
-      scheduleSave();
-    };
-
-    if ((window as any).OiEditor && mountEl) {
-      editor = (window as any).OiEditor.mount({
-        mountEl,
-        previewEl: previewBody,
-        initial,
-        onChange,
-        onScroll: (ta: HTMLElement) => syncScroll(ta, pvScroll),
-      });
-    } else if (mountEl) {
-      // 降级：editor.js 加载失败时用原生 textarea，接口保持一致
-      const ta = document.createElement('textarea');
-      ta.className = 'oi-editor-textarea';
-      ta.value = initial;
-      mountEl.appendChild(ta);
-      const emit = () => {
-        previewBody.innerHTML = `<pre>${ta.value.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string)}</pre>`;
-        onChange();
-      };
-      ta.addEventListener('input', emit);
-      ta.addEventListener('scroll', () => syncScroll(ta, pvScroll), { passive: true });
-      editor = {
-        get value() {
-          return ta.value;
-        },
-        set value(v: string) {
-          ta.value = v;
-          emit();
-        },
-        get element() {
-          return ta;
-        },
-        insert(text: string) {
-          ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
-          ta.focus();
-          emit();
-        },
-        wrap(before: string, after = before, placeholder = '') {
-          const s = ta.selectionStart;
-          const en = ta.selectionEnd;
-          const hadSel = en > s;
-          const sel = ta.value.slice(s, en) || placeholder;
-          ta.setRangeText(before + sel + after, s, en, 'end');
-          if (!hadSel && placeholder) {
-            ta.setSelectionRange(s + before.length, s + before.length + placeholder.length);
-          }
-          ta.focus();
-          emit();
-        },
-        focus() {
-          ta.focus();
-        },
-      };
-      emit();
-    }
-
-    pvScroll.addEventListener(
-      'scroll',
-      () => {
-        if (editor?.element) syncScroll(pvScroll, editor.element);
-      },
-      { passive: true }
-    );
-  }
-
-  const draftBody = loadDraft();
-  initEditor(draftBody ?? '');
-  renderMeta();
-  updateCount();
-
-  [title, desc, tags, cover].forEach((el) =>
-    el.addEventListener('input', () => {
-      renderMeta();
-      scheduleSave();
-    })
-  );
-  [category, date, aiTag].forEach((el) =>
-    el.addEventListener('change', () => {
-      renderMeta();
-      scheduleSave();
-    })
-  );
-  [featured, draft].forEach((el) =>
-    el.addEventListener('change', () => {
-      renderMeta();
-      scheduleSave();
-    })
-  );
-
-  // ── 工具栏 / 快捷键 ───────────────────────────────────────
-  const TOOLS: Record<string, (ed: any) => void> = {
-    bold: (ed) => ed.wrap('**', '**', '粗体'),
-    italic: (ed) => ed.wrap('_', '_', '斜体'),
-    code: (ed) => ed.wrap('`', '`', '代码'),
-    link: (ed) => ed.wrap('[', '](https://)', '链接文字'),
-    h2: (ed) => ed.insert('\n## 小标题\n'),
-    quote: (ed) => ed.insert('\n> 引用\n'),
-    list: (ed) => ed.insert('\n- 列表项\n'),
-    codeblock: (ed) => ed.insert('\n```cpp\n// 代码\n```\n'),
-    table: (ed) => ed.insert('\n| 列 | 列 |\n| --- | --- |\n| 值 | 值 |\n'),
-    hr: (ed) => ed.insert('\n---\n'),
-  };
-
-  function runTool(name: string) {
-    if (!editor || !TOOLS[name]) return;
-    TOOLS[name](editor);
-    updateCount();
-    scheduleSave();
-  }
-
-  document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((btn) => {
-    btn.addEventListener('click', () => runTool(btn.dataset.tool!));
-  });
-
-  document.addEventListener('keydown', (e) => {
-    const mod = e.metaKey || e.ctrlKey;
-    if (!mod) return;
-    const k = e.key.toLowerCase();
-    if (k === 's') {
-      e.preventDefault();
-      saveDraft();
-    } else if (k === 'b' || k === 'i') {
-      // 只在编辑区里接管，避免抢走浏览器自己的快捷键
-      if (editor?.element && document.activeElement === editor.element) {
-        e.preventDefault();
-        runTool(k === 'b' ? 'bold' : 'italic');
-      }
-    }
-  });
-
-  // ── 方式切换 / 拖拽导入 ───────────────────────────────────
-  const dz = $('#drop-zone');
-  const fileInput = $<HTMLInputElement>('#file-input');
-
-  document.querySelectorAll<HTMLButtonElement>('.wp-mode[data-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll<HTMLButtonElement>('.wp-mode[data-mode]').forEach((b) => {
-        b.classList.toggle('is-active', b === btn);
-        b.setAttribute('aria-selected', String(b === btn));
-      });
-      dz.classList.toggle('is-active', btn.dataset.mode === 'upload');
-    });
-  });
-
-  const unquote = (s: string) => s.trim().replace(/^["']|["']$/g, '');
-
-  /** 极简 frontmatter 解析：够用即可（标量 / 行内数组 / YAML 列表） */
-  function parseMarkdown(text: string): { fm: Record<string, any> | null; body: string } {
-    const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-    if (!m) return { fm: null, body: text };
-    const fm: Record<string, any> = {};
-    let listKey: string | null = null;
-    for (const line of m[1].split(/\r?\n/)) {
-      const item = line.match(/^\s*-\s+(.*)$/);
-      if (item && listKey) {
-        (fm[listKey] ||= []).push(unquote(item[1]));
-        continue;
-      }
-      const kv = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
-      if (!kv) continue;
-      const key = kv[1];
-      const raw = kv[2].trim();
-      if (raw === '') {
-        listKey = key;
-        fm[key] = [];
-        continue;
-      }
-      listKey = null;
-      if (raw.startsWith('[') && raw.endsWith(']')) {
-        fm[key] = raw
-          .slice(1, -1)
-          .split(',')
-          .map(unquote)
-          .filter(Boolean);
-      } else {
-        fm[key] = unquote(raw);
-      }
-    }
-    return { fm, body: text.slice(m[0].length) };
-  }
-
-  function applyMarkdown(text: string, filename: string) {
-    const { fm, body } = parseMarkdown(text);
-    if (fm) {
-      title.value = fm.title ?? '';
-      desc.value = fm.description ?? '';
-      tags.value = Array.isArray(fm.tags) ? fm.tags.join(', ') : String(fm.tags ?? '');
-      cover.value = fm.cover ?? fm.heroImage ?? '';
-      if (CATEGORIES.includes(fm.category)) category.value = fm.category;
-      if (AI_TAGS.includes(fm.aiTag)) aiTag.value = fm.aiTag;
-      const d = String(fm.pubDate ?? '').slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) date.value = d;
-      featured.checked = fm.featured === true || fm.featured === 'true';
-      draft.checked = fm.draft === true || fm.draft === 'true';
-      setStatus(`已导入 ${filename}`, true);
-    } else {
-      title.value = filename.replace(/\.(md|markdown)$/i, '');
-      setStatus(`已导入 ${filename}（没有 frontmatter，标题取文件名）`, true);
-    }
-    if (editor) editor.value = body.replace(/^\n+/, '');
-    renderMeta();
-    updateCount();
-    scheduleSave();
-  }
-
-  function handleFile(file: File) {
-    if (!/\.(md|markdown|txt)$/i.test(file.name) && !file.type.includes('markdown')) {
-      setStatus('只支持 .md / .markdown 文件');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => applyMarkdown(String(reader.result), file.name);
-    reader.onerror = () => setStatus('文件读取失败');
-    reader.readAsText(file, 'utf-8');
-  }
-
-  fileInput.addEventListener('change', (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (f) handleFile(f);
-  });
-
-  ['dragenter', 'dragover'].forEach((ev) =>
-    dz.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dz.classList.add('is-over');
-    })
-  );
-  ['dragleave', 'drop'].forEach((ev) =>
-    dz.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dz.classList.remove('is-over');
-    })
-  );
-  dz.addEventListener('drop', (e) => {
-    const f = (e as DragEvent).dataTransfer?.files?.[0];
-    if (f) handleFile(f);
-  });
-
-  // ── 导出 / 复制 / 预览 / 清空 ─────────────────────────────
-  const yamlStr = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-
-  function buildMarkdown(): string {
-    const fm = ['---', `title: ${yamlStr(title.value.trim() || '未命名文章')}`, `pubDate: ${date.value}`];
-    if (desc.value.trim()) fm.push(`description: ${yamlStr(desc.value.trim())}`);
-    const tg = parseTags(tags.value);
-    if (tg.length) fm.push(`tags: [${tg.map(yamlStr).join(', ')}]`);
-    fm.push(`category: ${category.value}`);
-    fm.push(`aiTag: ${aiTag.value}`);
-    if (cover.value.trim()) fm.push(`cover: ${yamlStr(cover.value.trim())}`);
-    if (featured.checked) fm.push('featured: true');
-    if (draft.checked) fm.push('draft: true');
-    fm.push('---', '');
-    const body = bodyValue().replace(/^\n+/, '');
-    return fm.join('\n') + body + (body.endsWith('\n') ? '' : '\n');
-  }
-
-  function slugify(s: string) {
-    return (
-      s
-        .toLowerCase()
-        .trim()
-        .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 60) || 'post'
-    );
-  }
-
-  const exportTip = $('#export-tip');
-
-  document.getElementById('btn-export')?.addEventListener('click', () => {
-    const mdText = buildMarkdown();
-    const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${slugify(title.value || 'post')}.md`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    exportTip.hidden = false;
-    setStatus(`已导出 ${a.download}`, true);
-  });
-
-  document.getElementById('btn-copy')?.addEventListener('click', async () => {
-    const btn = document.getElementById('btn-copy')!;
-    const orig = btn.textContent;
-    const ok = async () => {
-      btn.textContent = '✓ 已复制全文';
-      setTimeout(() => (btn.textContent = orig), 1800);
-    };
-    try {
-      await navigator.clipboard.writeText(buildMarkdown());
-      await ok();
-    } catch {
-      // 非安全上下文 / 无权限时的兜底
-      const ta = document.createElement('textarea');
-      ta.value = buildMarkdown();
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const done = document.execCommand('copy');
-      ta.remove();
-      if (done) await ok();
-      else setStatus('复制失败，请手动全选复制');
-    }
-  });
-
-  const previewBtn = document.getElementById('btn-preview')!;
-  const previewBack = document.getElementById('btn-preview-back')!;
-  /** 预览模式：编辑器整列收起，预览占满；回到编辑的按钮必须放在预览区里，
-      否则编辑器一隐藏就再也点不到了。 */
-  function setPreviewOnly(on: boolean) {
-    grid.classList.toggle('is-preview-only', on);
-    pvMode.textContent = on ? '预览模式' : '编辑中';
-    previewBack.hidden = !on;
-  }
-  previewBtn.addEventListener('click', () =>
-    setPreviewOnly(!grid.classList.contains('is-preview-only'))
-  );
-  previewBack.addEventListener('click', () => setPreviewOnly(false));
-
-  document.getElementById('btn-reset')?.addEventListener('click', () => {
-    if (!confirm('确定清空当前内容？本机保存的草稿也会被删除。')) return;
-    [title, desc, tags, cover].forEach((el) => (el.value = ''));
-    featured.checked = false;
-    draft.checked = false;
-    category.value = CATEGORIES[0];
-    aiTag.value = AI_TAGS[0];
-    date.value = today();
-    if (editor) editor.value = '';
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {
-      /* 隐私模式：忽略 */
-    }
-    exportTip.hidden = true;
-    renderMeta();
-    updateCount();
-    setStatus('已清空');
-  });
+  import '../editor/write';
 </script>

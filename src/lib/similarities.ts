@@ -13,24 +13,12 @@
 
 import { stripMarkdown, tokenize } from './summaries.ts';
 
-export interface SimilarityInput {
-  /** 文章 id（对应 content collection 的 id） */
-  id: string;
-  /** 正文原文（含 frontmatter 也没关系，会再 strip 一次） */
-  body: string;
-}
-
-export interface SimilarityEntry {
-  id: string;
-  score: number; // 0..1，保留 4 位小数
-}
-
 /** 文档向量：term -> tf-idf 权重 */
 type Vector = Map<string, number>;
 
-function buildVectors(docs: SimilarityInput[]): Vector[] {
-  const tokenized = docs.map((d) => tokenize(stripMarkdown(d.body)));
-  const N = docs.length;
+function buildVectors(bodies: string[]): Vector[] {
+  const tokenized = bodies.map((body) => tokenize(stripMarkdown(body)));
+  const N = bodies.length;
   // df：每个 term 在多少篇文档中出现
   const df = new Map<string, number>();
   for (const tokens of tokenized) {
@@ -52,6 +40,11 @@ function buildVectors(docs: SimilarityInput[]): Vector[] {
       const tfNorm = 0.5 + (0.5 * f) / maxF;
       vec.set(t, tfNorm * idf);
     }
+    // 每个向量只归一化一次，余弦相似度随后只需点积。
+    let sum = 0;
+    for (const w of vec.values()) sum += w * w;
+    const length = Math.sqrt(sum);
+    for (const [term, w] of vec) vec.set(term, w / length);
     return vec;
   });
 }
@@ -65,38 +58,32 @@ function cosine(a: Vector, b: Vector): number {
     const w2 = large.get(t);
     if (w2 !== undefined) dot += w * w2;
   }
-  let na = 0;
-  for (const w of a.values()) na += w * w;
-  let nb = 0;
-  for (const w of b.values()) nb += w * w;
-  const denom = Math.sqrt(na) * Math.sqrt(nb);
-  return denom === 0 ? 0 : dot / denom;
+  return dot;
 }
 
-/**
- * 计算每篇文章的 Top-K 相似文章。
- * @param docs 全部文章
- * @param topK 每篇保留的相似条数（默认 5）
- * @param minScore 低于该分数的推荐丢弃（默认 0.03，避免把不相关的也塞进去）
- */
-export function computeSimilarities(
-  docs: SimilarityInput[],
-  topK = 5,
-  minScore = 0.03
-): Record<string, SimilarityEntry[]> {
-  const vecs = buildVectors(docs);
-  const out: Record<string, SimilarityEntry[]> = {};
-  for (let i = 0; i < docs.length; i++) {
-    const scores: SimilarityEntry[] = [];
-    for (let j = 0; j < docs.length; j++) {
-      if (i === j) continue;
-      const s = cosine(vecs[i], vecs[j]);
-      if (s >= minScore) {
-        scores.push({ id: docs[j].id, score: Number(s.toFixed(4)) });
-      }
-    }
-    scores.sort((a, b) => b.score - a.score);
-    out[docs[i].id] = scores.slice(0, topK);
-  }
-  return out;
+/** 为一批已发布文章构建一次索引。优先匹配正文，再按共有标签数补足。 */
+export function getRelatedPosts<T extends {
+  id: string;
+  body?: string;
+  data: { tags: string[]; password?: string };
+}>(posts: T[], useSimilarity = true, limit = 5) {
+  const vectors = useSimilarity
+    ? buildVectors(posts.map(({ body, data }) => data.password ? '' : body ?? ''))
+    : [];
+  const index = new Map(posts.map((post, i) => [post.id, i]));
+  return (post: T): T[] => {
+    const i = index.get(post.id);
+    if (i === undefined) return [];
+    const tags = new Set(post.data.tags);
+    return posts
+      .map((other, j) => {
+        const score = useSimilarity && i !== j ? cosine(vectors[i], vectors[j]) : 0;
+        const overlap = other.data.tags.filter((tag) => tags.has(tag)).length;
+        return { other, score: score >= 0.03 ? score : 0, overlap };
+      })
+      .filter(({ other, score, overlap }) => other.id !== post.id && (score || overlap))
+      .sort((a, b) => b.score - a.score || b.overlap - a.overlap)
+      .slice(0, limit)
+      .map(({ other }) => other);
+  };
 }

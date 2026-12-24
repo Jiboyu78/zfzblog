@@ -11,7 +11,7 @@ export type { NavItem, SocialKey, BannerConfig } from './site';
 export { PRESETS, getPreset } from './theme';
 export type { PresetId, Palette, ThemePreset } from './theme';
 
-import { site, categories } from './site';
+import { categories } from './site';
 import type { NavItem } from './site';
 
 /**
@@ -24,12 +24,9 @@ import type { NavItem } from './site';
 export function activeCategories(
   posts: { data: { category: string } }[]
 ): string[] {
-  const counts = new Map<string, number>();
-  posts.forEach((p) => counts.set(p.data.category, (counts.get(p.data.category) ?? 0) + 1));
-  // 按 categories 的声明顺序排列，未声明的新分类追加在后面
-  const ordered = categories.filter((c) => counts.has(c)) as string[];
-  const extras = [...counts.keys()].filter((c) => !categories.includes(c as any));
-  return [...ordered, ...extras];
+  const names = new Set(posts.map((p) => p.data.category));
+  const ordered = categories.filter((name) => names.delete(name));
+  return [...ordered, ...names];
 }
 
 /** 导航是否命中当前路径 */

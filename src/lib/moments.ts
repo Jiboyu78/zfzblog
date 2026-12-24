@@ -16,8 +16,9 @@ export interface Moment {
 
 /**
  * 按时间倒序返回全部动态。
- * id 是带时区的 ISO 字符串，localeCompare 即可正确排序。
+ * 统一为时间戳后再比较，兼容不同时区。
  */
 export function getMoments(): Moment[] {
-  return [...momentsRaw].sort((a, b) => b.id.localeCompare(a.id));
+  const moments: Moment[] = [...momentsRaw];
+  return moments.sort((a, b) => Date.parse(b.id) - Date.parse(a.id));
 }

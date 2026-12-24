@@ -9,9 +9,10 @@
  */
 import { nav, features, isNavActive, site } from '@/config';
 import type { NavItem } from '@/config';
-import { getCollection } from 'astro:content';
+import { getPublishedPosts } from '@/lib/posts';
+import { hasEnglishPage, sitePath } from '@/lib/locale';
 
-const pathname = Astro.url.pathname;
+const pathname = sitePath(Astro.url.pathname);
 
 // 访客导航：隐藏写作室（只给作者用）
 const visibleNav = nav.filter((item) => {
@@ -21,13 +22,11 @@ const visibleNav = nav.filter((item) => {
 });
 
 // 最新三篇文章（抽屉里展示）
-const latest = (await getCollection('blog', ({ data }) => !data.draft))
-  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-  .slice(0, 3);
+const latest = (await getPublishedPosts()).slice(0, 3);
 
 // 英文版入口：构建后由 scripts/translate-en.mjs 把每个页面翻译一份到 /en/。
 // 写作室 / 后台没有英文版，这里就不给入口，避免点进去 404。
-const showLang = !pathname.startsWith('/write') && !pathname.startsWith('/admin');
+const showLang = hasEnglishPage(pathname);
 ---
 
 <header class="m3-topbar no-print" id="site-header">

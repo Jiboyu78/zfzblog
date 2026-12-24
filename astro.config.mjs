@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { features, site } from './src/config/site.ts';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -14,39 +15,17 @@ import { remarkRuby } from './src/lib/markdown/remark-ruby.ts';
 import { remarkSpoiler } from './src/lib/markdown/remark-spoiler.ts';
 import { remarkInlineEffects } from './src/lib/markdown/remark-inline-effects.ts';
 import { remarkQuiz } from './src/lib/markdown/remark-quiz.ts';
-import { existsSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { resolveModels } from './src/lib/live2d.ts';
 
-/**
- * Live2D 资源探测（构建期）
- *
- * Cubism Core 是 Live2D Inc. 的专有软件，禁止再分发，
- * 所以绝大多数站点都没有它。如果不提前探测：
- *   1. 每个页面都会刷一条 404 请求
- *   2. Pixi.js + Cubism4 渲染器（约 760KB）会被打进产物却永远用不上
- * 探测后把结果编译成常量，Rollup 就能整块 tree-shake 掉这些依赖。
- */
-const PUB = fileURLToPath(new URL('./public/', import.meta.url));
-const hasCubismCore = existsSync(`${PUB}models/live2dcubismcore.min.js`);
-// 不写死文件名：目录里有任意 *.model3.json 就算有模型（公皮文件名与目录 id 常不一致）
-const MODEL_DIR = `${PUB}models/dafeiyu`;
-const hasModel =
-  existsSync(MODEL_DIR) && readdirSync(MODEL_DIR).some((f) => f.endsWith('.model3.json'));
-const LIVE2D_ENABLED = hasCubismCore && hasModel;
-
-if (!LIVE2D_ENABLED) {
-  console.log(
-    '\x1b[33m[live2d] 未检测到 Cubism Core 或模型文件 —— ' +
-      '看板娘将使用静态立绘，Pixi.js 不会被打包。' +
-      '放置说明见 scripts/setup-live2d.sh\x1b[0m'
-  );
+const LIVE2D_ENABLED = resolveModels().length > 0;
+if (features.live2d && !LIVE2D_ENABLED) {
+  console.log('[live2d] 未检测到 Cubism Core 或模型，将使用静态立绘。放置说明见 scripts/setup-live2d.sh');
 }
 
 // https://astro.build/config
 export default defineConfig({
-  // canonical / OG / sitemap / RSS 全部以它为准，必须和 src/config/site.ts 的 site.url 一致。
-  // 换绑自定义域名时，只改这两个地方（以及 public/robots.txt 的 Sitemap 行）。
-  site: 'https://zfzblog.pages.dev',
+  // canonical / OG / sitemap / RSS 共用站点地址。
+  site: site.url,
   // 中文站优先编码 UTF-8，构建时压缩 HTML
   compressHTML: true,
   integrations: [

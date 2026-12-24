@@ -5,8 +5,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = './ref-shots';
 mkdirSync(OUT, { recursive: true });
 
-const EXECUTABLE =
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 
 const browser = await chromium.launch({
   executablePath: EXECUTABLE,
@@ -35,13 +34,6 @@ for (const s of sites) {
 
       const detail = await page.evaluate(() => {
         const g = (el, p) => (el ? getComputedStyle(el)[p] : null);
-        const rect = (sel) => {
-          const el = document.querySelector(sel);
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x) };
-        };
-
         // 找正文容器（通常是宽度 600-800 的块）
         const candidates = [...document.querySelectorAll('div,article,section')]
           .map((el) => ({

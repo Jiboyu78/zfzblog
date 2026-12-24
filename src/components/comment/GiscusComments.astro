@@ -8,9 +8,10 @@ const g = comments.giscus;
  * repo 还是占位值 `username/repo`（或根本不像 `owner/repo`）时不渲染评论区，
  * 避免给访客注入一个注定加载失败的 Giscus iframe。
  */
-const REPO_PLACEHOLDER = 'username/repo';
-const isRealRepo = /^[\w.-]+\/[\w.-]+$/.test(g.repo) && g.repo !== REPO_PLACEHOLDER;
-const showComments = comments.provider === 'giscus' && isRealRepo;
+function isRealRepo(repo: string) {
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) && repo !== 'username/repo';
+}
+const showComments = comments.provider === 'giscus' && isRealRepo(g.repo);
 
 const cfg = {
   repo: g.repo,

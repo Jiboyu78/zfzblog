@@ -1,9 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublishedPosts } from '@/lib/posts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TagCloud from '../../components/TagCloud.astro';
 
-const posts = await getCollection('blog', ({ data }) => !data.draft);
+const posts = await getPublishedPosts();
 const tagMap = new Map<string, number>();
 posts.forEach((p) => p.data.tags.forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
 const tags = [...tagMap.entries()]

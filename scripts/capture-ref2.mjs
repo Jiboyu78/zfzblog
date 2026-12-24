@@ -5,8 +5,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = './ref-shots';
 mkdirSync(OUT, { recursive: true });
 
-const EXECUTABLE =
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 
 const browser = await chromium.launch({
   executablePath: EXECUTABLE,

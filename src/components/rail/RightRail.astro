@@ -3,13 +3,11 @@
  * 右栏默认小部件：站点统计 + 归档年份。
  * 文章页会用自己的目录 / 本文信息 / 相关文章覆盖这个默认内容。
  */
-import { getCollection } from 'astro:content';
+import { getPublishedPosts } from '@/lib/posts';
 import { site } from '@/config';
 import Widget from './Widget.astro';
 
-const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
+const posts = await getPublishedPosts();
 
 const totalWords = posts.reduce((n, p) => n + (p.body?.length ?? 0), 0);
 const catCount = new Set(posts.map((p) => p.data.category)).size;

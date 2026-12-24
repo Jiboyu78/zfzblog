@@ -1,28 +1,17 @@
-// 构建期生成 OG 分享图（1200×630）
-// 每篇文章一张 PNG，输出到 public/og/<slug>.png
-//
-// 用法：
-//   npm run og            # 为所有文章生成
-//   npm run og -- --slug xxx   # 只生成某篇
-//
-// 注意：Satori 需要字体数据。优先用系统字体；
-// 若系统没有中文字体（例如 ubuntu-latest 的 CI），直接跳过生成并沿用
-// public/og/ 里已提交的图片 —— 构建绝不能因为缺字体而失败。
-//
-// 环境变量：
-//   OG_FONT_PATH=/path/to/font.otf    显式指定字体（CI 想生成图时用）
-//   OG_CONTENT_DIR=./src/content/blog 指定文章目录
-//   OG_SKIP=1                         跳过整个 OG 生成
-
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+// 从实际生成的文章页读取元数据，避免重复解析 YAML 或自行猜测文章 ID。
+// npm run og [-- --slug xxx]，需要先运行 astro build。
+import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { parse } from 'parse5';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
+import { site } from '../src/config/site.ts';
+import { attribute, walk } from './lib/html.mjs';
 
-const CONTENT_DIR = process.env.OG_CONTENT_DIR ?? './src/content/blog';
-const OUT_DIR = './public/og';
-const SITE_NAME = 'Yuki 的算法手账';
-const SITE_SUB = 'OI · 多模态 · 工程笔记';
+const CONTENT_DIR = './dist/blog';
+const OUT_DIR = './dist/og';
+const SITE_NAME = site.title;
+const SITE_SUB = site.subtitle;
 
 mkdirSync(OUT_DIR, { recursive: true });
 
@@ -59,62 +48,27 @@ function loadFonts() {
   return { fonts, hasCJK, found };
 }
 
-const { fonts } = loadFonts();
+const fonts = process.env.OG_SKIP === '1' ? [] : loadFonts().fonts;
+if (!fonts.length) console.log('[og] 跳过渲染，优先复用 public/og，缺图时使用默认图');
 
-if (process.env.OG_SKIP === '1') {
-  console.log('[og] OG_SKIP=1，跳过 OG 生成（沿用 public/og/ 现有图片）');
-  process.exit(0);
-}
-
-if (!fonts.length) {
-  console.warn(
-    '[og] 未找到可用的单文件中文字体（.ttc 不受支持）→ 跳过 OG 生成，' +
-      '沿用 public/og/ 里已提交的图片。构建继续。' +
-      '如需在 CI 生成，请设置 OG_FONT_PATH 指向一个 .otf/.ttf 中文字体。'
-  );
-  process.exit(0);
-}
-
-// ── 解析 frontmatter ──────────────────────────────────────
-function parseFrontmatter(raw) {
-  const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  if (!m) return { body: raw };
-  const fm = {};
-  const lines = m[1].split(/\r?\n/);
-  let inList = false;
-  let listKey = '';
-  for (const line of lines) {
-    const listItem = line.match(/^\s*-\s+(.*)$/);
-    if (listItem) {
-      if (listKey) fm[listKey] = [...(fm[listKey] || []), listItem[1].trim().replace(/^["']|["']$/g, '')];
-      continue;
+function postMeta(file) {
+  const meta = new Map();
+  walk(parse(readFileSync(file, 'utf8')), (node) => {
+    if (node.tagName === 'body') return false;
+    if (node.tagName === 'meta') {
+      const property = attribute(node, 'property')?.value;
+      if (property) meta.set(property, attribute(node, 'content')?.value);
     }
-    const kv = line.match(/^([\w-]+)\s*:\s*(.*)$/);
-    if (kv) {
-      const [, key, val] = kv;
-      inList = val.trim() === '';
-      listKey = inList ? key : '';
-      if (!inList) {
-        fm[key] = val.trim().replace(/^["']|["']$/g, '');
-      } else {
-        fm[key] = [];
-      }
-    }
-  }
-  return { data: fm, body: raw.slice(m[0].length) };
+  });
+  return meta;
 }
 
 const slugOnly = process.argv.includes('--slug')
   ? process.argv[process.argv.indexOf('--slug') + 1]
   : null;
 
-const files = existsSync(CONTENT_DIR)
-  ? readdirSync(CONTENT_DIR).filter((f) => f.endsWith('.md') || f.endsWith('.mdx'))
-  : [];
-
-if (!files.length) {
-  console.log(`[og] 文章目录 ${CONTENT_DIR} 不存在或为空，跳过文章 OG 生成`);
-}
+const files = readdirSync(CONTENT_DIR, { recursive: true })
+  .filter((file) => file.endsWith(sep + 'index.html'));
 
 const CATEGORY_COLOR = {
   OI: '#38bdf8',
@@ -126,19 +80,24 @@ const CATEGORY_COLOR = {
 
 let count = 0;
 for (const file of files) {
-  const slug = file.replace(/\.(md|mdx)$/, '');
+  const slug = dirname(file).split(sep).join('/');
   if (slugOnly && slug !== slugOnly) continue;
+  const output = join(OUT_DIR, slug + '.png');
+  mkdirSync(dirname(output), { recursive: true });
+  // 即使未安装字体或单篇渲染失败，站内分享链接也应指向有效的图片。
+  if (!existsSync(output)) copyFileSync(join(OUT_DIR, 'default.png'), output);
+  if (!fonts.length) continue;
 
-  const raw = readFileSync(join(CONTENT_DIR, file), 'utf8');
-  const { data } = parseFrontmatter(raw);
-  if (data.draft === 'true') continue;
-
-  const title = data.title || '未命名文章';
-  const description = data.description || '';
-  const category = data.category || '随笔';
+  const meta = postMeta(join(CONTENT_DIR, file));
+  const title = meta.get('og:title') || '未命名文章';
+  const description = meta.get('og:description') || '';
+  const category = meta.get('article:section') || '随笔';
   const accent = CATEGORY_COLOR[category] || '#38bdf8';
-  const dateStr = data.pubDate
-    ? new Date(data.pubDate).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+  const date = meta.get('article:published_time');
+  const dateStr = date
+    ? new Date(date).toLocaleDateString('zh-CN', {
+        year: 'numeric', month: 'long', day: 'numeric', timeZone: site.timezone,
+      })
     : '';
 
   // 按视觉长度自适应字号：中文按 1 个字宽 ≈ 1 个英文字母宽
@@ -177,7 +136,7 @@ for (const file of files) {
                     background: accent, display: 'flex', alignItems: 'center', justifyContent: 'center',
                     color: '#0b1220', fontSize: '32px', fontWeight: 700,
                   },
-                  children: 'M',
+                  children: site.alternate[0].toUpperCase(),
                 },
               },
               {
@@ -272,7 +231,7 @@ for (const file of files) {
   try {
     const svg = await satori(element, { width: 1200, height: 630, fonts });
     const png = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } }).render().asPng();
-    writeFileSync(join(OUT_DIR, `${slug}.png`), png);
+    writeFileSync(output, png);
     console.log(`✓ ${slug}.png`);
     count++;
   } catch (e) {
@@ -283,7 +242,7 @@ for (const file of files) {
 console.log(`\n生成完成：${count} 张 OG 图 → ${OUT_DIR}`);
 
 // ── 站点默认 OG 图（首页 / 列表页共用）────────────────────
-if (!slugOnly) {
+if (!slugOnly && fonts.length) {
   const siteEl = {
     type: 'div',
     props: {
@@ -296,11 +255,11 @@ if (!slugOnly) {
       children: [
         { type: 'div', props: { style: { fontSize: '30px', color: '#38bdf8', fontWeight: 600, marginBottom: '24px' }, children: SITE_SUB } },
         { type: 'div', props: { style: { fontSize: '84px', fontWeight: 800, color: '#f1f5f9', lineHeight: 1.2, letterSpacing: '-0.02em' }, children: SITE_NAME } },
-        { type: 'div', props: { style: { fontSize: '30px', color: '#94a3b8', marginTop: '28px', width: '960px', display: 'flex', lineHeight: 1.6 }, children: '写代码，也写算法题解、多模态实验与工程踩坑。' } },
+        { type: 'div', props: { style: { fontSize: '30px', color: '#94a3b8', marginTop: '28px', width: '960px', display: 'flex', lineHeight: 1.6 }, children: site.bio } },
         {
           type: 'div',
           props: { style: { display: 'flex', gap: '12px', marginTop: '44px' } },
-          children: ['OI 竞赛', '多模态', '前端工程'].map((t) => ({
+          children: site.keywords.slice(0, 3).map((t) => ({
             type: 'div',
             props: { style: { padding: '12px 28px', borderRadius: '999px', background: '#1e293b', border: '2px solid #334155', color: '#cbd5e1', fontSize: '24px' }, children: t },
           })),

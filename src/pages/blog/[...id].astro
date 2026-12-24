@@ -1,5 +1,6 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
+import { getPublishedPosts } from '@/lib/posts';
 import { existsSync } from 'node:fs';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GiscusComments from '../../components/comment/GiscusComments.astro';
@@ -7,25 +8,27 @@ import SummaryPanel from '../../components/post/SummaryPanel.astro';
 import PostMeta from '../../components/PostMeta.astro';
 import Widget from '../../components/rail/Widget.astro';
 import { site, features, comments } from '@/config';
-import similaritiesCache from '../../data/cache/similarities.json';
+import { getRelatedPosts } from '@/lib/similarities';
 
 export async function getStaticPaths() {
-  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
-    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  const posts = await getPublishedPosts();
+  const relatedFor = getRelatedPosts(
+    posts,
+    features.semanticRecommend && process.env.SKIP_SIMILARITIES !== '1'
   );
   return posts.map((post, i) => ({
     params: { id: post.id },
-    props: { post, prev: posts[i + 1], next: posts[i - 1] },
+    props: { post, prev: posts[i + 1], next: posts[i - 1], related: relatedFor(post) },
   }));
 }
 
-const { post, prev, next } = Astro.props;
+const { post, prev, next, related } = Astro.props;
 const { Content, headings } = await render(post);
 const d = post.data;
 
-// OG 图：CI 上没有中文字体时不会重新生成，缺图就回落到站点默认图，
-// 避免 <meta property="og:image"> 指向一个 404 的文件。
-const ogImage = existsSync(`./public/og/${post.id}.png`) ? `/og/${post.id}.png` : '/og/default.png';
+// 生产构建的分享图由 scripts/gen-og.mjs 写入 dist/og，开发时仅使用现有图片。
+const postImage = `/og/${post.id}.png`;
+const ogImage = import.meta.env.DEV && !existsSync(`./public${postImage}`) ? '/og/default.png' : postImage;
 
 const dateStr = d.pubDate.toLocaleDateString('zh-CN', {
   year: 'numeric',
@@ -59,29 +62,6 @@ const toc = headings
     }
     return { ...h, no };
   });
-
-// 相关文章：优先读 R6c 语义相似缓存（TF-IDF 余弦），缺失/不足时回落到同标签重合度排序
-const allPosts = (await getCollection('blog', ({ data }) => !data.draft)).filter(
-  (p) => p.id !== post.id
-);
-const byId = new Map(allPosts.map((p) => [p.id, p]));
-const simIds = (similaritiesCache as Record<string, { id: string; score: number }[]>)[post.id] ?? [];
-const simPosts = simIds
-  .map((s) => byId.get(s.id))
-  .filter((p): p is NonNullable<typeof p> => Boolean(p));
-const tagRelated = allPosts
-  .map((p) => ({ p, score: p.data.tags.filter((t) => d.tags.includes(t)).length }))
-  .filter((x) => x.score > 0)
-  .sort((a, b) => b.score - a.score)
-  .map((x) => x.p);
-const seen = new Set<string>();
-const related = [...simPosts, ...tagRelated]
-  .filter((p) => {
-    if (seen.has(p.id)) return false;
-    seen.add(p.id);
-    return true;
-  })
-  .slice(0, 5);
 ---
 
 <BaseLayout
@@ -89,6 +69,7 @@ const related = [...simPosts, ...tagRelated]
   description={d.description}
   kind="post"
   ogImage={ogImage}
+  article={d}
   banner={{ title: d.title, sub: d.description, image: bannerImage, pagefind: true }}
 >
   <article class="m3-card m3-article">
@@ -96,9 +77,9 @@ const related = [...simPosts, ...tagRelated]
 
     {/* R6b · AI 摘要面板（feature 开关控制） */}
     {
-      features.aiSummary && (
+      features.aiSummary && process.env.SKIP_SUMMARIES !== '1' && !d.password && (
         <div class="m3-article__summary no-print">
-          <SummaryPanel postId={post.id} body={post.body ?? ''} />
+          <SummaryPanel body={post.body ?? ''} />
         </div>
       )
     }

@@ -1,89 +1,90 @@
-// 搜索功能端到端测试：用真实浏览器验证 Pagefind 索引与 ⌘K 对话框
+// 使用本次构建的 dist/。默认启动独立预览服务，BASE_URL 可指定已有服务。
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { preview } from 'astro';
 import { chromium } from 'playwright';
+import { readMarkdown } from '../src/editor/markdown.ts';
 
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:4321';
-const EXECUTABLE =
-  process.env.CHROMIUM_PATH ||
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
-
-const browser = await chromium.launch({
-  executablePath: EXECUTABLE,
-  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+const server = process.env.BASE_URL ? null : await preview({
+  server: { host: '127.0.0.1', port: 0 }, logLevel: 'error',
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-
-const errors = [];
-page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-
-await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-
-// 1. ⌘K 唤起对话框
-await page.keyboard.press('Meta+k');
-await page.waitForTimeout(600);
-const dialogOpen = await page.evaluate(() => {
-  const d = document.getElementById('search-dialog');
-  return d?.open === true;
-});
-console.log(dialogOpen ? '✓ ⌘K 打开搜索对话框' : '✗ ⌘K 未打开对话框');
-
-// 2. 输入关键词，等待结果
-const QUERIES = ['分块', 'Live2D', '谐音梗', '区间DP', '看板娘'];
-for (const q of QUERIES) {
-  await page.fill('#search-input', q);
-  await page.waitForTimeout(1400);
-  const count = await page.evaluate(() =>
-    document.querySelectorAll('#search-results .sr-item').length
-  );
-  const firstTitle = await page.evaluate(() => {
-    const el = document.querySelector('#search-results .sr-item .sr-title');
-    return el?.textContent?.trim().slice(0, 40) || '(无结果)';
+const base = process.env.BASE_URL || `http://127.0.0.1:${server.port}`;
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const page = await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // 不让评论服务等第三方网络影响本地回归测试。
+  await page.route('**/*', (route) => {
+    const { origin } = new URL(route.request().url());
+    return origin === new URL(base).origin ? route.continue() : route.abort();
   });
-  console.log(`  搜索「${q}」→ ${count} 条 | 首条：${firstTitle}`);
+  const visit = async (path) => {
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
+    assert.equal(response.status(), 200, path);
+  };
+
+  await visit('/');
+  const before = await page.locator('html').getAttribute('class');
+  await page.click('#theme-toggle');
+  assert.notEqual(await page.locator('html').getAttribute('class'), before);
+  await page.keyboard.press('Control+k');
+  await page.locator('#search-dialog[open]').waitFor();
+  const query = process.env.SEARCH_QUERY || '博客';
+  await page.fill('#search-input', query);
+  await page.locator('.sr-item').first().waitFor();
+  await page.keyboard.press('Escape');
+  await visit('/search/');
+  await page.fill('#sp-input', query);
+  await page.locator('.sp-item').first().click();
+  await page.locator('article [data-pagefind-body]').waitFor();
+  console.log('✓ 主题切换、搜索弹窗、搜索页及文章跳转');
+
+  await page.click('#lang-toggle');
+  await page.locator('html[lang="en"]').waitFor();
+  assert.equal(await page.locator('#write-entry').getAttribute('href'), '/write/');
+  await page.click('#write-entry');
+  await page.locator('#f-body').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/write/');
+  console.log('✓ 英文文章与写作台导航');
+
+  await page.fill('#f-title', '写作测试');
+  await page.fill('#f-body', '## 小标题\n\n**正文**\n\n<style>body {display:none}</style>');
+  await page.locator('#preview-area h2').waitFor();
+  assert.equal(await page.textContent('#preview-area strong'), '正文');
+  assert.equal(await page.locator('#preview-area style').count(), 0);
+  await page.click('#btn-preview');
+  await page.click('#btn-preview-back');
+  await page.keyboard.press('Control+s');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.inputValue('#f-title'), '写作测试');
+  await page.locator('#preview-area h2').waitFor();
+  console.log('✓ 实时预览、过滤 HTML、保存与恢复');
+
+  const markdown = '---\ntitle: 导入测试\ncategory: 工程\ntags: [导入, 测试]\nupdatedDate: 2026-01-02\n---\n测试正文';
+  await page.setInputFiles('#file-input', {
+    name: 'sample.md', mimeType: 'text/markdown', buffer: Buffer.from(markdown),
+  });
+  await page.waitForFunction(() => document.querySelector('#f-title').value === '导入测试');
+  assert.equal(await page.inputValue('#f-category'), '工程');
+  assert.equal(await page.inputValue('#f-tags'), '导入, 测试');
+  const downloading = page.waitForEvent('download');
+  await page.click('#btn-export');
+  const download = await downloading;
+  const doc = readMarkdown(await readFile(await download.path(), 'utf8'), download.suggestedFilename(), '');
+  assert.equal(doc.extra.updatedDate, '2026-01-02');
+  assert.equal(doc.body.trim(), '测试正文');
+  await page.fill('#f-body', '清空前有待保存的修改');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.click('#btn-reset');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.inputValue('#f-body'), '');
+  assert.equal(await page.evaluate(() => localStorage.getItem('editor:draft:current')), null);
+  console.log('✓ 导入、导出、清空草稿');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await server?.stop();
 }
-
-// 3. 独立搜索页
-await page.keyboard.press('Escape');
-await page.waitForTimeout(300);
-await page.goto(BASE + '/search/', { waitUntil: 'networkidle' });
-await page.fill('#sp-input', '分块');
-await page.waitForTimeout(1400);
-const pageCount = await page.evaluate(() =>
-  document.querySelectorAll('#sp-results .sp-item').length
-);
-console.log(`  独立搜索页「分块」→ ${pageCount} 条`);
-
-// 4. 主题切换
-await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-const beforeDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-await page.click('#theme-toggle');
-await page.waitForTimeout(400);
-const afterDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-console.log(`✓ 主题切换：${beforeDark ? 'dark' : 'light'} → ${afterDark ? 'dark' : 'light'}`);
-
-// 5. 写作台交互
-await page.goto(BASE + '/write/', { waitUntil: 'networkidle' });
-await page.fill('#f-title', '测试文章标题');
-await page.fill('#f-body', '## 小标题\n\n这是**粗体**正文。\n\n- 项目一\n- 项目二');
-await page.waitForTimeout(700);
-const previewH2 = await page.evaluate(() => document.querySelector('#preview-area h2')?.textContent);
-const previewStrong = await page.evaluate(() => document.querySelector('#preview-area strong')?.textContent);
-console.log(`✓ 写作台预览：h2="${previewH2}" strong="${previewStrong}"`);
-
-// 6. 拖拽上传解析 frontmatter
-await page.evaluate(() => {
-  const md = `---\ntitle: "从文件导入的文章"\npubDate: 2026-01-02\ntags: [测试, 导入]\ncategory: 工程\n---\n\n正文内容`;
-  const dt = new DataTransfer();
-  dt.items.add(new File([md], 'test.md', { type: 'text/markdown' }));
-  const zone = document.getElementById('drop-zone');
-  zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true }));
-});
-await page.waitForTimeout(900);
-const importedTitle = await page.inputValue('#f-title');
-const importedTags = await page.inputValue('#f-tags');
-const importedCat = await page.inputValue('#f-category');
-console.log(`✓ 拖拽导入：title="${importedTitle}" tags="${importedTags}" category="${importedCat}"`);
-
-await browser.close();
-
-console.log('\n===== JS 错误 =====');
-console.log(errors.length ? errors.join('\n') : '无');

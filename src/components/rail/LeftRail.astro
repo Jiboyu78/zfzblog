@@ -3,12 +3,12 @@
  * 左栏：名片 + 分类 + 标签。
  * 数据在构建期一次性统计，所有页面共用同一套左栏（列表页与文章页骨架一致）。
  */
-import { getCollection } from 'astro:content';
+import { getPublishedPosts } from '@/lib/posts';
 import { activeCategories } from '@/config';
 import ProfileCard from './ProfileCard.astro';
 import Widget from './Widget.astro';
 
-const posts = await getCollection('blog', ({ data }) => !data.draft);
+const posts = await getPublishedPosts();
 
 const catCount = new Map<string, number>();
 const tagCount = new Map<string, number>();

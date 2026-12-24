@@ -5,8 +5,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = './ref-shots';
 mkdirSync(OUT, { recursive: true });
 
-const EXECUTABLE =
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 
 const targets = [
   { name: 'xh', url: 'https://xhblog.top/blog/friends/' },
@@ -34,7 +33,6 @@ for (const t of targets) {
 
     const info = await page.evaluate(() => {
       const g = (el, p) => (el ? getComputedStyle(el)[p] : null);
-      const pick = (sel) => document.querySelector(sel);
 
       // 找最大的标题元素
       const headings = [...document.querySelectorAll('h1,h2,h3')]
@@ -70,7 +68,7 @@ for (const t of targets) {
           .slice(0, 5),
         fonts: [...new Set([...document.querySelectorAll('*')].slice(0, 300).map((el) => getComputedStyle(el).fontFamily))].slice(0, 5),
         fontFaces: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
-          .filter((r) => r.type === 5)
+          .filter((r) => r instanceof CSSFontFaceRule)
           .map((r) => r.style.getPropertyValue('font-family').trim())
           .filter(Boolean).slice(0, 6),
         scrollbarW: window.innerWidth - document.documentElement.clientWidth,

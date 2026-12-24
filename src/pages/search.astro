@@ -53,7 +53,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   }
   .sp-input-wrap input::placeholder { color: var(--m3-on-surface-variant); }
   .sp-results { margin-top: 8px; }
-  .sp-hint {
+  :global(.sp-hint) {
     padding: 40px 16px;
     text-align: center;
     color: var(--m3-on-surface-variant);
@@ -97,64 +97,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 </style>
 
 <script>
+  import { bindSearch } from '@/lib/search';
+
   const input = document.getElementById('sp-input') as HTMLInputElement;
-  const out = document.getElementById('sp-results')!;
-  let pf: any = null;
-
-  async function getPf() {
-    if (pf) return pf;
-    try {
-      // 变量化 specifier：Astro 的 TS 编译会吃掉 @vite-ignore 注释，
-      // 写成字面量会让 Vite 在 dev 下解析失败（/pagefind 只有构建后才有）
-      const PAGEFIND_URL = '/pagefind/pagefind.js';
-      const mod = await import(/* @vite-ignore */ PAGEFIND_URL);
-      pf = mod.default ?? mod;
-      await pf.init?.();
-      return pf;
-    } catch {
-      return null;
-    }
-  }
-
-  function esc(s: string) {
-    return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-  }
-
-  let timer = 0;
-  input?.addEventListener('input', () => {
-    clearTimeout(timer);
-    const q = input.value.trim();
-    if (!q) { out.innerHTML = '<p class="sp-hint">输入关键词开始搜索</p>'; return; }
-    timer = window.setTimeout(async () => {
-      const p = await getPf();
-      if (!p) {
-        out.innerHTML = '<p class="sp-hint">搜索索引尚未生成。开发模式下属正常现象，运行 <code>npm run build</code> 后即可使用。</p>';
-        return;
-      }
-      const res = await p.search(q);
-      const list = await Promise.all((res.results || []).slice(0, 30).map((r: any) => r.data()));
-      if (!list.length) {
-        out.innerHTML = `<p class="sp-hint">没有找到「${esc(q)}」相关内容</p>`;
-        return;
-      }
-      out.innerHTML = list.map((r: any) => {
-        const title = r.meta?.title || r.excerpt || '';
-        const desc = r.meta?.description || '';
-        const tags = Array.isArray(r.meta?.tags) ? r.meta.tags : [];
-        return `
-        <a class="sp-item" href="${r.url}">
-          <span class="sp-item-title">${title}</span>
-          ${desc ? `<span class="sp-item-excerpt">${esc(desc)}</span>` : ''}
-          <span class="sp-item-meta">
-            ${r.meta?.category ? `<span class="sp-item-tag">${r.meta.category}</span>` : ''}
-            ${r.meta?.date ? `<span>${r.meta.date}</span>` : ''}
-            ${tags.slice(0, 3).map((t: string) => `<span class="sp-item-tag">${t}</span>`).join('')}
-          </span>
-        </a>`;
-      }).join('');
-    }, 240);
-  });
-
-  // 不滚动页面：否则聚焦会把搜索框顶到固定顶栏下面
-  input?.focus({ preventScroll: true });
+  bindSearch(input, document.getElementById('sp-results')!);
+  input.focus({ preventScroll: true });
 </script>

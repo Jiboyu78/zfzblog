@@ -161,7 +161,7 @@ export const banners: Record<string, BannerConfig> = {
 };
 
 /* ============================================================
-   功能开关 —— 全部可关，关闭后相关代码不打包
+   功能开关
    ============================================================ */
 export const features = {
   /** 全站搜索（Pagefind，构建后索引） */
@@ -170,9 +170,9 @@ export const features = {
   comments: true,
   /** 右下角 Live2D 挂件 */
   live2d: true,
-  /** 语义相似文章推荐（transformers.js 本地 embedding） */
+  /** 按正文相似度推荐文章（TF-IDF 余弦相似度） */
   semanticRecommend: true,
-  /** 构建时 AI 摘要 */
+  /** 构建时本地抽取文章摘要 */
   aiSummary: true,
   /** 动态时间线 */
   moments: true,

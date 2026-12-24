@@ -1,66 +1,100 @@
-# lnzfz's blog · 个人博客
+# lnzfz’s blog
 
-> 一个「OIer风格」的个人站点：Astro 7 + Tailwind CSS v4 + Live2D 看板娘，
-> 大量手写动效、零 JS 默认输出、上传文章一步到位。
-> 部署到 Cloudflare Pages。
+[个人博客](https://zfzblog.pages.dev)，使用 Astro 7、TypeScript 和 Tailwind CSS 4 构建，部署到 Cloudflare Pages。文章、动态和友链随仓库管理，站点由静态文件组成。
 
-## 技术栈
+## 本地开发
 
-- **渲染层** Astro 7（SSG 全静态、岛屿按需水合、零 JS 默认）
-- **样式层** Tailwind CSS v4（`@theme` 设计令牌、三套预设 sakura/snow/mono 一键换肤）
-- **交互层** 原生 JS（IntersectionObserver / Canvas / WebGL），不引入 GSAP
-- **看板娘** PixiJS 8 + @jannchie/pixi-live2d-display（Cubism 4，懒加载 + 降级链）
-- **内容层** Markdown / MDX（Content Collections + Zod schema），KaTeX / Shiki
-- **搜索** Pagefind（构建期静态索引）
-- **评论** Giscus（vanilla iframe 懒加载）
+推荐使用 Node.js 24，与 `.nvmrc` 和 GitHub Actions 一致。项目最低要求为 Node.js 22.23.4。
 
-## 功能（R4–R7 全部落地）
-
-- **Markdown 增强全家桶**：Shoka 容器（:::tip/warning/danger/note/details）、注音 {汉字^注音}、剧透 !!隐藏!!、行内效果（++下划线++/==高亮==/~下标~/^上标^）、交互答题块（```quiz）、加密块（:::encrypted）、代码块工具栏（复制/全屏）
-- **动效三档**（灵动/克制/减弱，localStorage 记忆，尊重 prefers-reduced-motion）+ 樱花粒子层 + 滚动进度条
-- **写作室** 本地编辑器（marked 实时预览、frontmatter 表单、拖拽导入、localStorage 草稿、导出 .md）
-- **AI 摘要**（TF-IDF 抽取式，md5 增量缓存）+ **语义相关推荐**（余弦相似度）
-- **静态 Moments 时间线**（本地 JSON，纯静态零运维）
-- **明暗双主题**、Live2D 看板娘（大肥鱼免费公皮）
-
-## 开发
-
-```bash
-npm install --include=dev   # 注意 NODE_ENV 可能是 production，需显式装 devDeps
-npm run editor              # 打包写作室编辑器（public/editor/editor.js）
-npm run generate            # 生成 AI 摘要 + 相关推荐缓存
-npm run dev                 # 开发
-npm run build               # 构建（astro build + og + pagefind，搜索依赖完整跑）
-npm run check               # astro check 类型检查
-npm run check:links         # 死链检查
-npm run shots               # 多页面多主题截图验证
+```sh
+npm ci --include=dev
+npm run dev
 ```
 
-> 所有命令建议加 `PATH=/usr/local/bin:$PATH`（系统 node 24 才满足 Astro 7 的 node 要求）。
+开发服务器默认地址为 `http://localhost:4321/`。修改文章、样式或写作台后可直接预览。英文页面及 Pagefind 索引在完整构建时生成，验证这两项请使用生产预览。
 
-## 图床（免信用卡）
+```sh
+SKIP_TRANSLATE=1 npm run verify
+npm run preview
+```
 
-本站图片统一用 `/img/placeholder.svg` 占位，部署前替换为图床 URL。推荐免信用卡方案：
-- **ImgBB**（首选，有免费 API + 管理后台，适合博客长期配图）`https://imgbb.com/`
-- **Catbox**（备选，免注册、单文件 200MB、不压缩）`https://catbox.moe/`
+这里的 `SKIP_TRANSLATE=1` 允许使用已有词典和缓存，禁止向翻译接口发送新文案。去掉它会启用在线翻译。构建产物在 `dist/`。
 
-## 部署到 Cloudflare Pages
+### 常用命令
 
-1. 在 Cloudflare 创建 Pages 项目 `zfzblog`，连接 GitHub 仓库 `Jiboyu78/zfzblog`，选分支 `main`；
-2. 构建命令 `npm run build`，输出目录 `dist`（`public/_headers` 已配好缓存与安全头）；
-3. 或推 main 后由 `.github/workflows/deploy.yml` 自动部署（需配置 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 两个 secret）。
+| 命令 | 用途 |
+| --- | --- |
+| `npm run check` | Astro 和 TypeScript 类型检查 |
+| `npm test` | 使用 Node 测试文章处理、写作台导入导出、翻译和链接校验 |
+| `npm run build` | 依次生成静态站点、分享图、英文页面和 Pagefind 索引 |
+| `npm run check:links` | 根据 `dist/` 检查站内链接、页面锚点和 HTML 引用的资源 |
+| `npm run verify` | 顺序执行类型检查、单元测试、生产构建和链接检查 |
+| `npm run test:browser` | 为已有的 `dist/` 启动临时预览，使用 Chromium 测试搜索、换肤、语言切换和写作台 |
+| `npm run shots` | 对已启动的本地站点截图，默认写入 `shots/` |
 
-## Live2D 模型（授权说明）
+浏览器测试和截图需要先执行 `npx playwright install chromium`，也可用 `CHROMIUM_PATH` 指定本机浏览器。通过 `BASE_URL` 可指定已运行的站点。浏览器测试默认搜索“博客”，更换文章后可通过 `SEARCH_QUERY` 设置已有关键词。
 
-大肥鱼（DeepSeek-chan）为免费公皮：
-- 原画/拆分：神宫凉子 · Live2D 建模：霓虹猫_NeonNeko
-- 允许个人直播/视频创作及收益；**禁止二次销售、禁止擅自重新分发模型文件**。
+从旧版本更新时无需再执行 `npm run editor` 或 `npm run generate`。写作台由 Astro 按页面打包，摘要和推荐在构建文章页时计算。
 
-因 Cubism Core 是 Live2D Inc. 专有软件（禁止再分发）且模型文件不允许随仓库分发，故 `public/models/` 被 `.gitignore` 排除。本地开发已放置模型即可启用；CI 部署时站点自动降级为静态立绘（不报错、不阻塞）。
+## 内容与配置
 
-## 目录速查
+| 路径 | 职责 |
+| --- | --- |
+| [src/config/site.ts](src/config/site.ts) | 站点身份、域名、导航、分类、功能开关、Live2D 和评论 |
+| [src/config/theme.ts](src/config/theme.ts) | 主题预设，支持 `shirone`、`sakura`、`snow` 和 `mono` |
+| [src/content.config.ts](src/content.config.ts) | 使用 Zod 校验文章和友链 |
+| [src/content/blog/](src/content/blog/) | Markdown 或 MDX 文章，可按子目录组织 |
+| [src/content/about.md](src/content/about.md) | 关于页正文 |
+| [src/data/](src/data/) | 动态、友链、英文界面词典和已有译文 |
+| [src/pages/](src/pages/) | Astro 文件路由和 RSS |
+| [src/layouts/BaseLayout.astro](src/layouts/BaseLayout.astro) | 全站布局、横幅、侧栏和页面元数据 |
+| [src/components/](src/components/) 和 [src/styles/](src/styles/) | UI 组件和全局样式 |
+| [src/editor/](src/editor/) | 写作台表单、草稿、Markdown 预览和文件处理 |
+| [src/lib/](src/lib/) | 文章筛选、阅读时间、推荐、搜索、Markdown 插件等 |
+| [scripts/](scripts/) 和 [tests/](tests/) | 构建后处理、回归测试和开发辅助工具 |
 
-- 站点配置：`src/config/site.ts`（站名/导航/功能开关/图床/评论/Live2D）
-- 主题预设：`src/config/theme.ts`（sakura/snow/mono 三套，改 `site.preset` 换肤）
-- 文章：`src/content/blog/*.md`
-- 构建脚本：`scripts/`（gen-og、check-links、shoot-v3、generate-*）
+文章至少需要标题和发布日期。以下示例可保存为 `src/content/blog/example.md`。
+
+```md
+---
+title: 第一篇算法笔记
+pubDate: 2026-12-01
+category: OI
+tags: [算法, 数据结构]
+draft: true
+---
+
+## 正文
+
+支持 KaTeX 数学公式与 Shiki 代码高亮。
+```
+
+- 发布前将 `draft` 改为 `false`。草稿不会生成文章页，也不会出现在列表、RSS、搜索和推荐中。公开仓库中的源文件仍可被读取。
+- `/write/` 用本机浏览器保存草稿，通过 Marked 和 DOMPurify 预览 Markdown，导出时保留原始正文。自定义容器、注音、交互答题等扩展语法请在 Astro 页面验证。
+- `/admin/` 使用 Sveltia CMS 管理 GitHub 上的内容，仓库、分支和 OAuth 代理配置在 [public/admin/config.yml](public/admin/config.yml)。
+- 文章摘要按词频与句子位置抽取，相关推荐按 TF-IDF 余弦相似度排序并用标签补足。两者均在本地计算。评论使用 Giscus。
+
+## 构建与发布
+
+[GitHub Actions](.github/workflows/deploy.yml) 对提交到 `main` 的变更和目标为 `main` 的拉取请求执行 `npm run verify`。拉取请求跳过在线翻译和部署。仅在 `main` 上推送或手动运行工作流且验证成功后，才发布到 Cloudflare Pages 项目 `zfzblog`。仓库需要配置 `CLOUDFLARE_ACCOUNT_ID` 和 `CLOUDFLARE_API_TOKEN` 两个 Actions secrets。
+
+切换域名后同步更新 `src/config/site.ts`、`public/robots.txt`、CMS 配置和 OAuth 回调。可选的 Netlify 静态构建配置在 [netlify.toml](netlify.toml)。
+
+| 环境变量 | 作用 |
+| --- | --- |
+| `SKIP_TRANSLATE=1` | 仅用本地译文，仍生成 `/en/`，缺失的内容保留中文 |
+| `TRANSLATE_CONCURRENCY` | 在线翻译并发数，默认 3 |
+| `SKIP_SUMMARIES=1` | 隐藏文章摘要 |
+| `SKIP_SIMILARITIES=1` | 仅按标签推荐文章 |
+| `OG_FONT_PATH` | 指定生成分享图的单文件中文字体，支持 TTF 或 OTF |
+| `OG_SKIP=1` | 使用已有分享图或默认图 |
+
+构建时 `scripts/translate-en.mjs` 会将本地词典和缓存未覆盖的公开页面文案发送给 MyMemory。成功的译文缓存在 `src/data/cache/`，该目录不提交。界面译文可在 [i18n-ui-en.json](src/data/i18n-ui-en.json) 中修订。
+
+分享图根据已生成文章的元数据写入 `dist/og/`。如无可用字体，优先复用 `public/og/` 中已有图片。可在构建后执行 `npm run og -- --slug welcome` 单独重新生成。
+
+## Live2D
+
+看板娘使用 PixiJS 8 和 Cubism 4，按需加载。模型和 Cubism Core 位于本地 `public/models/`，该目录不提交。部署工作流尝试下载配置的资源，缺少运行时或模型时会显示静态立绘。放置说明见 [scripts/setup-live2d.sh](scripts/setup-live2d.sh)。
+
+大肥鱼（DeepSeek-chan）原画及拆分为神宫凉子，Live2D 建模为霓虹猫_NeonNeko。允许个人直播、视频创作及收益。禁止二次销售和擅自重新分发模型文件。Cubism Core 为 Live2D Inc. 专有软件。

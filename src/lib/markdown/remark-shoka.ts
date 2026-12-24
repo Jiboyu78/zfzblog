@@ -15,9 +15,9 @@
  *
  * `:::encrypted{password="x"}` 不在此处处理——交给 remarkEncrypted。
  */
-import type { Root, RootContent, Paragraph } from 'mdast';
+import type { Root, RootContent } from 'mdast';
 import type { ContainerDirective } from 'mdast-util-directive';
-import type { ElementContent, Properties } from 'hast';
+import type { Element, ElementContent, Properties } from 'hast';
 import { encryptedHandler } from './remark-encrypted.ts';
 
 /**
@@ -116,7 +116,7 @@ function el(
   tagName: string,
   properties: Properties,
   children: ElementContent[]
-): ElementContent {
+): Element {
   return { type: 'element', tagName, properties, children };
 }
 
@@ -159,7 +159,6 @@ export function remarkShoka() {
             );
             // 标记给 remark-rehype handler 使用
             dir.data = {
-              shoka: true,
               shokaName: name,
               shokaHead: head,
             };

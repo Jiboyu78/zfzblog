@@ -11,7 +11,7 @@
  *
  * 翻译接口：MyMemory（免 key、允许跨域/服务端调用）。
  * 失败策略：单条失败保留中文原文并继续；整体失败（SKIP_TRANSLATE=1 或接口全挂）
- *           也照样产出 /en/ 页面，只是里面还是中文 —— 构建永远不会因为翻译而失败。
+ *           仍使用本地词典与缓存，剩余文案保留中文。
  *
  * 用法：
  *   node scripts/translate-en.mjs            # 翻译并写入 dist/en/
@@ -21,6 +21,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { site } from '../src/config/site.ts';
+import { hasEnglishPage } from '../src/lib/locale.ts';
+import { collectStrings, englishPage, splitChunks } from './lib/english.mjs';
+import { pagePath } from './lib/html.mjs';
 
 const ROOT = join(fileURLToPath(import.meta.url), '../../');
 const DIST = join(ROOT, 'dist');
@@ -30,17 +34,7 @@ const BASE_TRANSLATIONS = join(ROOT, 'src/data/translations-en.json');
 const UI_DICT_FILE = join(ROOT, 'src/data/i18n-ui-en.json');
 
 const SKIP = process.env.SKIP_TRANSLATE === '1';
-const CONCURRENCY = Number(process.env.TRANSLATE_CONCURRENCY || 3);
-/** MyMemory 单次查询上限 500 字节，按 420 字符切句更稳妥 */
-const CHUNK_LIMIT = 420;
-
-const SITE = (() => {
-  try {
-    return /url:\s*'([^']+)'/.exec(readFileSync(join(ROOT, 'src/config/site.ts'), 'utf8'))?.[1] ?? '';
-  } catch {
-    return '';
-  }
-})();
+const CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.TRANSLATE_CONCURRENCY) || 3));
 
 /* ───────────────────────── 缓存 ───────────────────────── */
 function loadCache() {
@@ -110,49 +104,36 @@ function applyRules(src) {
 /* ───────────────────────── 翻译接口 ───────────────────────── */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 配额耗尽后不再重试整批文案，构建仍会保留词典和已完成的译文。
+let quotaExceeded = false;
 async function callApi(text) {
   const url =
     'https://api.mymemory.translated.net/get?q=' +
     encodeURIComponent(text) +
     '&langpair=zh-CN|en';
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (quotaExceeded) throw new Error('quota exhausted');
     try {
       const res = await fetch(url, {
         headers: { 'User-Agent': 'oiblog-translate/1.0' },
         signal: AbortSignal.timeout(20000),
       });
-      if (res.status === 429) throw new Error('rate limited');
+      if (res.status === 429) quotaExceeded = true;
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       const out = data?.responseData?.translatedText;
       // 配额用尽时它会把警告塞进译文里
-      if (!out || /MYMEMORY WARNING/i.test(out)) throw new Error('empty / quota');
+      if (Number(data?.responseStatus) === 429 || /MYMEMORY WARNING/i.test(out)) {
+        quotaExceeded = true;
+        throw new Error('quota exhausted');
+      }
+      if (!out?.trim() || Number(data?.responseStatus) !== 200) throw new Error('empty translation');
       return out.trim();
     } catch (err) {
-      if (attempt === 2) throw err;
+      if (quotaExceeded || attempt === 2) throw err;
       await sleep(600 * (attempt + 1));
     }
   }
-}
-
-/** 长文本按句切块（句末标点留在前一句里），再逐块翻译后拼回去 */
-function splitChunks(text) {
-  if (text.length <= CHUNK_LIMIT) return [text];
-  const sentences = text.split(/(?<=[。！？；.!?;])\s*|\n+/).filter(Boolean);
-  const chunks = [];
-  let cur = '';
-  for (const s of sentences) {
-    if (cur && (cur + s).length > CHUNK_LIMIT) {
-      chunks.push(cur);
-      cur = s;
-    } else {
-      cur += s;
-    }
-  }
-  if (cur) chunks.push(cur);
-  // 极端情况：单句超长，硬切
-  const hard = new RegExp('[\\s\\S]{1,' + CHUNK_LIMIT + '}', 'g');
-  return chunks.flatMap((c) => (c.length <= CHUNK_LIMIT ? [c] : c.match(hard) ?? [c]));
 }
 
 async function translateText(text) {
@@ -162,231 +143,6 @@ async function translateText(text) {
     out.push(await callApi(p));
   }
   return out.join(' ');
-}
-
-/* ───────────────────────── HTML 文本抽取 ───────────────────────── */
-const CJK = /[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
-/** 这些标签里的内容不翻译：代码、公式、脚本、矢量图 */
-const SKIP_TAGS = new Set([
-  'script',
-  'style',
-  'pre',
-  'code',
-  'kbd',
-  'samp',
-  'var',
-  'textarea',
-  'svg',
-  'math',
-  'noscript',
-  'template',
-]);
-const VOID_TAGS = new Set([
-  'area',
-  'base',
-  'br',
-  'col',
-  'embed',
-  'hr',
-  'img',
-  'input',
-  'link',
-  'meta',
-  'param',
-  'source',
-  'track',
-  'wbr',
-]);
-/** 需要翻译的属性 */
-const TEXT_ATTRS = /(\s(?:title|aria-label|alt|placeholder))="([^"]*)"/g;
-
-const decodeEntities = (s) =>
-  s
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&');
-const encodeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const encodeAttr = (s) => encodeText(s).replace(/"/g, '&quot;');
-
-/**
- * 遍历 HTML：把「标签之间的文本」和「白名单属性值」收集进 collect()，
- * 再用 apply() 把译文写回去。跳过 pre/code/katex/data-no-translate 等区域。
- */
-function walk(html, onText, onAttr) {
-  const TAG_RE = /<[^>]*>/g;
-  let out = '';
-  let last = 0;
-  const stack = [];
-  let skipDepth = 0;
-  let noTDepth = 0;
-  let m;
-
-  while ((m = TAG_RE.exec(html))) {
-    const tag = m[0];
-    const text = html.slice(last, m.index);
-    last = TAG_RE.lastIndex;
-    const frozen = skipDepth > 0 || noTDepth > 0;
-    out += frozen ? text : onText(text);
-
-    if (tag.startsWith('<!') || tag.startsWith('<?')) {
-      out += tag;
-      continue;
-    }
-    const nameM = /^<\/?([a-zA-Z][\w:-]*)/.exec(tag);
-    const name = nameM ? nameM[1].toLowerCase() : '';
-    const isClose = tag[1] === '/';
-    const isSelf = tag.endsWith('/>') || VOID_TAGS.has(name);
-
-    if (isClose) {
-      // 弹到最近的同名标签，兼容未闭合的 HTML
-      for (let i = stack.length - 1; i >= 0; i--) {
-        if (stack[i].name === name) {
-          for (let j = stack.length - 1; j >= i; j--) {
-            if (stack[j].skip) skipDepth--;
-            if (stack[j].noT) noTDepth--;
-          }
-          stack.length = i;
-          break;
-        }
-      }
-      out += tag;
-      continue;
-    }
-
-    const skip = SKIP_TAGS.has(name) || /\bclass="[^"]*\bkatex\b/.test(tag);
-    const noT = /\bdata-no-translate\b/.test(tag);
-    if (!isSelf) {
-      stack.push({ name, skip, noT });
-      if (skip) skipDepth++;
-      if (noT) noTDepth++;
-    }
-    out += frozen || skip || noT ? tag : onAttr(tag, name);
-  }
-  out += html.slice(last);
-  return out;
-}
-
-/** 收集：返回需要翻译的字符串集合 */
-function collectStrings(html, sink) {
-  walk(
-    html,
-    (text) => {
-      const core = text.trim();
-      if (core && CJK.test(core)) {
-        sink.add(decodeEntities(core));
-        // 「#标签」整体送去翻译基本是乱码，额外登记不带 # 的本体，运行时再拼回去
-        if (core.startsWith('#')) sink.add(decodeEntities(core.slice(1)));
-      }
-      return text;
-    },
-    (tag, name) => {
-      let t = tag.replace(TEXT_ATTRS, (mm, attr, val) => {
-        const v = decodeEntities(val);
-        if (CJK.test(v)) sink.add(v);
-        return mm;
-      });
-      if (name === 'meta') {
-        t = t.replace(/\scontent="([^"]*)"/, (mm, val) => {
-          const v = decodeEntities(val);
-          if (CJK.test(v) && /name="description"|property="og:(title|description)"|name="twitter:(title|description)"/.test(t)) {
-            sink.add(v);
-          }
-          return mm;
-        });
-      }
-      return t;
-    }
-  );
-}
-
-/** 应用：把译文写回 HTML */
-function applyTranslations(html, dict) {
-  const t = (src) => {
-    // 「#标签」始终拆成「# + 本体」再拼回去，避免整体送翻译时出的乱码
-    if (src.startsWith('#')) return '#' + t(src.slice(1));
-    return dict.get(src) ?? src;
-  };
-  return walk(
-    html,
-    (text) => {
-      const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
-      const core = m[2];
-      if (!core || !CJK.test(core)) return text;
-      return m[1] + encodeText(t(decodeEntities(core))) + m[3];
-    },
-    (tag, name) => {
-      let out = tag.replace(TEXT_ATTRS, (mm, attr, val) => {
-        const v = decodeEntities(val);
-        return CJK.test(v) ? `${attr}="${encodeAttr(t(v))}"` : mm;
-      });
-      if (name === 'meta') {
-        out = out.replace(/\scontent="([^"]*)"/, (mm, val) => {
-          const v = decodeEntities(val);
-          if (CJK.test(v) && /name="description"|property="og:(title|description)"|name="twitter:(title|description)"/.test(out)) {
-            return ` content="${encodeAttr(t(v))}"`;
-          }
-          return mm;
-        });
-      }
-      return out;
-    }
-  );
-}
-
-/* ───────────────────────── 英文页面的链接 / 头部改写 ───────────────────────── */
-/** 这些前缀是资源文件，不是页面，不加 /en */
-const ASSET_PREFIX = /^\/(img|fonts|_astro|models|og|pagefind|admin|editor)\//;
-
-function toEnglishPage(html, zhPath) {
-  const enPath = '/en' + zhPath;
-
-  // 站内页面链接 → 英文版对应地址（资源、锚点、已是 /en 的不动）
-  html = html.replace(/\bhref="(\/[^"#?]*)([?#][^"]*)?"/g, (mm, path, tail = '') => {
-    if (ASSET_PREFIX.test(path)) return mm;
-    if (path === '/en' || path.startsWith('/en/')) return mm;
-    if (/\.(xml|json|txt|png|jpe?g|svg|webp|css|js|ico)$/i.test(path)) return mm;
-    return `href="/en${path}${tail}"`;
-  });
-
-  // 语言切换按钮：指向中文版，文案换成「中文」
-  // （必须放在链接改写之后，否则刚改好的中文地址又会被加上 /en）
-  html = html.replace(
-    /(<a\b[^>]*id="lang-toggle"[^>]*>)([\s\S]*?)(<\/a>)/,
-    (_m, open, _inner, close) =>
-      open
-        .replace(/href="[^"]*"/, `href="${zhPath}"`)
-        .replace(/title="[^"]*"/, 'title="切换到中文版"')
-        .replace(/aria-label="[^"]*"/, 'aria-label="Switch to Chinese"') +
-      '中文' +
-      close
-  );
-
-  // <html lang> + 不让 Pagefind 把英文页当中文索引
-  html = html.replace(/<html\b([^>]*)>/, (mm, attrs) => {
-    const a = attrs
-      .replace(/\blang="[^"]*"/, 'lang="en"')
-      .replace(/\bdata-pagefind-noindex\b/g, '')
-      .trim();
-    return `<html ${a} data-pagefind-noindex>`;
-  });
-
-  // canonical 指向英文版自己 + 互指 hreflang
-  if (SITE) {
-    html = html.replace(
-      /<link rel="canonical" href="[^"]*"/,
-      `<link rel="canonical" href="${SITE}${enPath}"`
-    );
-    html = html.replace(
-      '</head>',
-      `<link rel="alternate" hreflang="en" href="${SITE}${enPath}">` +
-        `<link rel="alternate" hreflang="zh-CN" href="${SITE}${zhPath}">` +
-        '</head>'
-    );
-  }
-  return html;
 }
 
 /* ───────────────────────── 主流程 ───────────────────────── */
@@ -405,23 +161,15 @@ function listHtml(dir, out = []) {
 
 /** dist/blog/x/index.html → /blog/x/ ；dist/index.html → / ；dist/404.html → /404.html */
 function urlPathOf(file) {
-  const rel = relative(DIST, file).split(sep).join('/');
-  if (rel === 'index.html') return '/';
-  if (rel.endsWith('/index.html')) return '/' + rel.slice(0, -'index.html'.length);
-  return '/' + rel;
+  return pagePath(relative(DIST, file).split(sep).join('/'));
 }
 
 async function main() {
   if (!existsSync(DIST)) {
-    console.log('[en] 没有 dist/，先跑 astro build');
-    return;
+    throw new Error('[en] 没有 dist/，先跑 astro build');
   }
 
-  const files = listHtml(DIST).filter((f) => {
-    const p = urlPathOf(f);
-    // 写作室 / 后台 / 搜索结果页没有英文版
-    return !p.startsWith('/write') && !p.startsWith('/admin');
-  });
+  const files = listHtml(DIST).filter((file) => hasEnglishPage(urlPathOf(file)));
   if (!files.length) {
     console.log('[en] 没有可翻译的页面');
     return;
@@ -467,10 +215,10 @@ async function main() {
   if (todo.length && !SKIP) {
     let done = 0;
     let failed = 0;
-    const queue = [...todo];
+    let next = 0;
     const worker = async () => {
-      while (queue.length) {
-        const src = queue.shift();
+      while (!quotaExceeded && next < todo.length) {
+        const src = todo[next++];
         try {
           const en = await translateText(src);
           dict.set(src, en);
@@ -485,7 +233,8 @@ async function main() {
         await sleep(120); // 轻微限速，别把免费额度打爆
       }
     };
-    await Promise.all(Array.from({ length: Math.max(1, CONCURRENCY) }, worker));
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    failed += todo.length - next;
     saveCache(cache);
     if (failed) console.log(`[en] ⚠️ ${failed} 条翻译失败，已保留中文原文`);
   } else if (todo.length) {
@@ -494,9 +243,10 @@ async function main() {
 
   // 第二遍：写出 dist/en/
   rmSync(OUT_DIR, { recursive: true, force: true });
+  const routes = new Set(pages.map((page) => page.zhPath));
   let written = 0;
   for (const p of pages) {
-    const en = toEnglishPage(applyTranslations(p.html, dict), p.zhPath);
+    const en = englishPage(p.html, p.zhPath, routes, dict, site.url);
     const target = join(OUT_DIR, relative(DIST, p.file));
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, en);
@@ -505,7 +255,5 @@ async function main() {
   console.log(`[en] 已生成 ${written} 个英文页面 → dist/en/`);
 }
 
-main().catch((err) => {
-  console.error('[en] 生成英文版失败（不影响主站）：', err);
-  process.exitCode = 0;
-});
+// 接口失败时在上面逐条回退，文件读写或渲染出错则中止发布。
+await main();

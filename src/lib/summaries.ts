@@ -1,7 +1,7 @@
 /**
  * R6b · 本地抽取式 AI 摘要（零依赖、可离线）
  *
- * 算法（TF-IDF / TextRank 风格抽取）：
+ * 算法（词频和位置加权）：
  *   1. stripMarkdown：剥离 frontmatter / 代码块 / HTML / 图片 / 公式块等噪音
  *   2. 分句（按 。！？.!? ；;:： 等断点，并保留句尾标点）
  *   3. tokenize：中文 2-gram + 英文/数字单词 + 常见停用词过滤
@@ -10,7 +10,7 @@
  *
  * 设计目标：
  *   - 纯 TypeScript、无外部依赖，可在 Astro 构建脚本（node）中直接运行；
- *   - 可重复：相同输入永远输出相同摘要（配合内容 md5 做增量缓存）。
+ *   - 可重复：相同输入永远输出相同摘要。
  */
 
 /** 常见中文/英文停用词（摘要评分时过滤） */
@@ -30,6 +30,8 @@ const STOP_WORDS = new Set([
  * 依次处理：frontmatter → 代码块 → HTML → 图片 → 公式块 → 链接/Directive → 标记符号。
  */
 export function stripMarkdown(markdown: string): string {
+  // 在渲染前处理的是原始 Markdown，含加密容器的文章不参与摘要或正文推荐。
+  if (/:{3,}encrypted\b/i.test(markdown)) return '';
   let s = markdown;
   // 1. frontmatter
   s = s.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
@@ -176,9 +178,10 @@ export function extractSummary(markdown: string, maxChars = 120): string {
 
 /** 按字符截断，尽量落在词/标点边界，并补省略号 */
 function truncate(text: string, maxChars: number): string {
-  const clean = text.replace(/\s+/g, '');
+  const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= maxChars) return clean;
-  let cut = clean.slice(0, maxChars);
+  if (maxChars < 1) return '';
+  let cut = clean.slice(0, maxChars - 1).replace(/[\uD800-\uDBFF]$/, '');
   // 尝试在最后一个标点处截断
   const lastPunct = Math.max(
     cut.lastIndexOf('。'), cut.lastIndexOf('！'), cut.lastIndexOf('？'),

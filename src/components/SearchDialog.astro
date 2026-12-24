@@ -2,7 +2,6 @@
 /**
  * 搜索对话框（⌘K / Ctrl+K 唤起）
  * 数据源：构建期由 Pagefind 生成 dist/pagefind/pagefind.js
- * 无 JS 时回退为 <form action="/search/"> 的传统搜索页
  */
 ---
 
@@ -135,34 +134,19 @@
 </style>
 
 <script>
-  const dialog = document.getElementById('search-dialog') as HTMLDialogElement | null;
-  const input = document.getElementById('search-input') as HTMLInputElement | null;
-  const results = document.getElementById('search-results');
-  let pagefind: any = null;
-  let activeIndex = -1;
-  let current: any[] = [];
+  import { bindSearch, loadSearch } from '@/lib/search';
 
-  async function ensurePagefind() {
-    if (pagefind) return pagefind;
-    try {
-      // 变量化 specifier：Astro 的 TS 编译会吃掉 @vite-ignore 注释，
-      // 写成字面量会让 Vite 在 dev 下解析失败（/pagefind 只有构建后才有）
-      const PAGEFIND_URL = '/pagefind/pagefind.js';
-      const mod = await import(/* @vite-ignore */ PAGEFIND_URL);
-      pagefind = mod.default ?? mod;
-      await pagefind.init?.();
-      return pagefind;
-    } catch (e) {
-      console.warn('[search] Pagefind 索引未找到（开发模式下属正常）', e);
-      return null;
-    }
-  }
+  const dialog = document.getElementById('search-dialog') as HTMLDialogElement;
+  const input = document.getElementById('search-input') as HTMLInputElement;
+  const results = document.getElementById('search-results')!;
+  const reset = bindSearch(input, results, true);
+  let activeIndex = -1;
 
   function open() {
-    if (!dialog) return;
     if (!dialog.open) dialog.showModal();
-    input?.focus();
-    ensurePagefind();
+    input.focus();
+    // 提前加载索引。如果开发环境没有索引，用户输入后再显示提示。
+    void loadSearch().catch(() => {});
   }
 
   document.getElementById('search-open')?.addEventListener('click', open);
@@ -170,95 +154,38 @@
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      dialog?.open ? dialog.close() : open();
+      dialog.open ? dialog.close() : open();
     }
   });
 
-  dialog?.addEventListener('close', () => {
-    if (input) input.value = '';
-    if (results) results.innerHTML = '<div class="sd-hint"><p>输入关键词开始搜索</p></div>';
+  dialog.addEventListener('close', () => {
+    input.value = '';
+    activeIndex = -1;
+    reset();
   });
-
-  // 点击遮罩关闭
-  dialog?.addEventListener('click', (e) => {
+  input.addEventListener('input', () => { activeIndex = -1; });
+  dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
   });
 
-  function escapeHtml(s: string) {
-    return s.replace(/[&<>"']/g, (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]
-    );
-  }
-
-  function render(list: any[]) {
-    if (!results) return;
-    current = list;
-    activeIndex = -1;
-    if (!list.length) {
-      results.innerHTML = '<div class="sr-empty">没有找到相关内容，换个关键词试试？</div>';
-      return;
-    }
-    results.innerHTML = list
-      .map((r, i) => {
-        // meta.title 来自 data-pagefind-meta="title"，比 excerpt 干净
-        const title = r.meta?.title || r.excerpt || '';
-        const desc = r.meta?.description || '';
-        const tags = Array.isArray(r.meta?.tags) ? r.meta.tags : [];
-        return `
-        <a class="sr-item" href="${r.url}" data-i="${i}">
-          <span class="sr-title">${title}</span>
-          ${desc ? `<span class="sr-desc">${desc}</span>` : ''}
-          <span class="sr-meta">
-            ${r.meta?.category ? `<span class="sr-tag">${r.meta.category}</span>` : ''}
-            ${r.meta?.date ? `<span>${r.meta.date}</span>` : ''}
-            ${tags.slice(0, 3).map((t: string) => `<span class="sr-tag">${t}</span>`).join('')}
-          </span>
-        </a>`;
-      })
-      .join('');
-  }
-
-  let timer = 0;
-  input?.addEventListener('input', () => {
-    clearTimeout(timer);
-    const q = input.value.trim();
-    if (!q) {
-      results!.innerHTML =
-        '<div class="sd-hint"><p>输入关键词开始搜索</p><p class="sd-tip">提示：<kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 打开 · <kbd>Esc</kbd> 关闭</p></div>';
-      return;
-    }
-    timer = window.setTimeout(async () => {
-      const pf = await ensurePagefind();
-      if (!pf) {
-        results!.innerHTML =
-          '<div class="sr-empty">搜索索引尚未生成（构建后可用）。请前往 <a href="/search/">搜索页</a>。</div>';
-        return;
-      }
-      try {
-        const res = await pf.search(q);
-        const list = await Promise.all((res.results || []).slice(0, 20).map((r: any) => r.data()));
-        render(list);
-      } catch (e) {
-        console.warn('[search] 查询失败', e);
-      }
-    }, 220);
-  });
-
   // 键盘导航
-  dialog?.addEventListener('keydown', (e) => {
-    const items = results?.querySelectorAll('.sr-item') || [];
+  dialog.addEventListener('keydown', (e) => {
+    const items = results.querySelectorAll<HTMLAnchorElement>('.sr-item');
     if (!items.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       activeIndex = (activeIndex + 1) % items.length;
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      activeIndex = (activeIndex - 1 + items.length) % items.length;
+      activeIndex = activeIndex <= 0 ? items.length - 1 : activeIndex - 1;
     } else if (e.key === 'Enter' && activeIndex >= 0) {
       e.preventDefault();
-      (items[activeIndex] as HTMLAnchorElement).click();
+      items[activeIndex]?.click();
+      return;
+    } else {
+      return;
     }
     items.forEach((el, i) => el.classList.toggle('is-active', i === activeIndex));
-    (items[activeIndex] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' });
+    items[activeIndex]?.scrollIntoView({ block: 'nearest' });
   });
 </script>

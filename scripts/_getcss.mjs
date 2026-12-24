@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const EXECUTABLE='/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 const browser = await chromium.launch({ executablePath: EXECUTABLE, args:['--no-sandbox'] });
 const page = await browser.newPage();
 await page.goto('https://www.cnblogs.com/SilverGo', { waitUntil:'networkidle', timeout:45000 });

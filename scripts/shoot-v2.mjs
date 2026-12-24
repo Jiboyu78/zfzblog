@@ -5,8 +5,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = './shots-v2';
 mkdirSync(OUT, { recursive: true });
 
-const EXECUTABLE =
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 
 const BASE = 'http://127.0.0.1:4323';
 

@@ -6,15 +6,13 @@ const BASE = process.env.BASE_URL || 'http://127.0.0.1:4321';
 const OUT = process.env.OUT_DIR || './shots';
 mkdirSync(OUT, { recursive: true });
 
-// 复用本机已缓存的 chromium，避免重复下载
-const EXECUTABLE =
-  process.env.CHROMIUM_PATH ||
-  '/Users/admin78/Library/Caches/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+// 默认使用 Playwright Chromium，也可显式指定本机浏览器。
+const EXECUTABLE = process.env.CHROMIUM_PATH;
 
 const PAGES = [
   { name: '01-home', path: '/', full: true },
   { name: '02-blog-list', path: '/blog/', full: true },
-  { name: '03-post', path: '/blog/p5685-jsoi2013-jyy/', full: true },
+  { name: '03-post', path: process.env.POST_PATH || '/blog/welcome/', full: true },
   { name: '04-write', path: '/write/', full: true },
   { name: '05-archive', path: '/archive/', full: true },
   { name: '06-about', path: '/about/', full: true },
@@ -76,7 +74,7 @@ const mctx = await browser.newContext({
   hasTouch: true,
 });
 const mp = await mctx.newPage();
-for (const p of [{ n: '01-home', u: '/' }, { n: '03-post', u: '/blog/p5685-jsoi2013-jyy/' }]) {
+for (const p of [{ n: '01-home', u: '/' }, { n: '03-post', u: process.env.POST_PATH || '/blog/welcome/' }]) {
   await mp.goto(BASE + p.u, { waitUntil: 'networkidle', timeout: 30000 });
   await mp.waitForTimeout(700);
   await mp.screenshot({ path: `${OUT}/${p.n}-mobile.png`, fullPage: false });

@@ -4,6 +4,7 @@
 import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
+import { categories } from './config/site';
 
 const blog = defineCollection({
   loader: glob({ base: './src/content/blog', pattern: '**/*.{md,mdx}' }),
@@ -18,7 +19,7 @@ const blog = defineCollection({
     /** AI 创作标签：写作后台手动选择（human 人类手写 / co 与 AI 合写 / ai AI 主笔） */
     aiTag: z.enum(['human', 'co', 'ai']).default('human'),
     tags: z.array(z.string()).default([]),
-    category: z.enum(['OI', 'AI', '工程', '随笔', '比赛']).default('随笔'),
+    category: z.enum(categories).default('随笔'),
     draft: z.boolean().default(false),
     featured: z.boolean().default(false),
     /** 阅读时长权重系数：算法题解偏长，随笔偏短 */
@@ -38,7 +39,7 @@ const links = defineCollection({
   loader: glob({ base: './src/data/links', pattern: '**/*.json' }),
   schema: z.object({
     name: z.string(),
-    url: z.string().url(),
+    url: z.url(),
     avatar: z.string().optional(),
     description: z.string().optional(),
   }),

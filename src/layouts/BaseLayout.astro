@@ -14,6 +14,7 @@ import BannerStage from '../components/BannerStage.astro';
 import LeftRail from '../components/rail/LeftRail.astro';
 import RightRail from '../components/rail/RightRail.astro';
 import { site, features, banners, HOME_BANNER } from '@/config';
+import { hasEnglishPage, sitePath } from '@/lib/locale';
 import { themeStyleText } from '@/lib/theme-css';
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
   kind?: 'home' | 'post' | 'list' | 'page';
   /** OG 分享图 */
   ogImage?: string;
+  article?: { category: string; pubDate: Date };
   noIndex?: boolean;
   /**
    * 横幅。默认按 kind 推断（首页 hero，其余 compact）；
@@ -54,18 +56,20 @@ const {
   description = site.description,
   kind = 'page',
   ogImage = '/og/default.png',
+  article,
   noIndex = false,
-  banner,
+  banner: bannerProp,
   rail,
 } = Astro.props;
 
 const pageTitle = title ? `${title} | ${site.title}` : site.title;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const canonical = new URL(sitePath(Astro.url.pathname), Astro.site);
 const ogUrl = new URL(ogImage, Astro.site ?? site.url).href;
 const themeCss = themeStyleText();
 
 // ── 横幅 ──
-const showBanner = banner !== false;
+const showBanner = bannerProp !== false;
+const banner = bannerProp === false ? undefined : bannerProp;
 const bannerVariant = kind === 'home' ? 'hero' : 'compact';
 const bannerTitle = banner?.title ?? (kind === 'home' ? site.title : (title ?? site.title));
 const bannerSub = banner?.sub ?? (kind === 'home' ? undefined : description);
@@ -103,10 +107,22 @@ const shellClass = showRightRail
     <meta name="description" content={description} />
     <meta name="author" content={site.author} />
     <link rel="canonical" href={canonical.href} />
+    {hasEnglishPage(canonical.pathname) && (
+      <>
+        <link rel="alternate" hreflang="zh-CN" href={canonical.href} />
+        <link rel="alternate" hreflang="en" href={new URL(`/en${canonical.pathname}`, canonical).href} />
+      </>
+    )}
     {noIndex && <meta name="robots" content="noindex, nofollow" />}
 
     <meta property="og:type" content={kind === 'post' ? 'article' : 'website'} />
-    <meta property="og:title" content={pageTitle} />
+    <meta property="og:title" content={title ?? site.title} />
+    {article && (
+      <>
+        <meta property="article:published_time" content={article.pubDate.toISOString()} />
+        <meta property="article:section" content={article.category} />
+      </>
+    )}
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
     <meta property="og:site_name" content={site.title} />
