@@ -16,6 +16,7 @@ import RightRail from '../components/rail/RightRail.astro';
 import { site, features, banners, HOME_BANNER } from '@/config';
 import { hasEnglishPage, sitePath } from '@/lib/locale';
 import { themeStyleText } from '@/lib/theme-css';
+import { summaryFeed, type Feed } from '@/lib/feeds';
 
 interface Props {
   title?: string;
@@ -26,6 +27,8 @@ interface Props {
   ogImage?: string;
   article?: { category: string; pubDate: Date };
   noIndex?: boolean;
+  /** 除主订阅外，当前页面关联的订阅源。 */
+  feeds?: Feed[];
   /**
    * 横幅。默认按 kind 推断（首页 hero，其余 compact）；
    * 传 false 关闭（写作室 / 搜索 / 404 这类不需要横幅的页面）。
@@ -58,6 +61,7 @@ const {
   ogImage = '/og/default.png',
   article,
   noIndex = false,
+  feeds = [],
   banner: bannerProp,
   rail,
 } = Astro.props;
@@ -138,7 +142,9 @@ const shellClass = showRightRail
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- 标签页标题：离开页面时换成「我与我周旋久，宁作我」 -->
     <script is:inline set:html={`(function(){var main=${JSON.stringify(site.title)},hidden=${JSON.stringify(site.hiddenTitle || site.title)};document.addEventListener('visibilitychange',function(){document.title=document.hidden?hidden:main;});})();`} />
-    <link rel="alternate" type="application/rss+xml" title={site.title} href="/rss.xml" />
+    {features.rss && [summaryFeed, ...feeds].map((feed) => (
+      <link rel="alternate" type="application/rss+xml" title={feed.title} href={feed.path} />
+    ))}
 
     <!-- 主题变量：由 src/config/site.ts 的 preset 决定，运行时注入 -->
     <style is:global set:html={themeCss} />

@@ -1,21 +1,8 @@
-import rss from '@astrojs/rss';
-import type { APIContext } from 'astro';
 import { getPublishedPosts } from '@/lib/posts';
-import { site } from '@/config';
+import { summaryFeed } from '@/lib/feeds';
+import { feedResponse, postItem } from '@/lib/rss';
 
-export async function GET(context: APIContext) {
+export async function GET() {
   const posts = await getPublishedPosts();
-  return rss({
-    title: site.title,
-    description: site.description,
-    site: context.site ?? site.url,
-    items: posts.map((post) => ({
-      title: post.data.title,
-      description: post.data.description,
-      pubDate: post.data.pubDate,
-      link: `/blog/${post.id}/`,
-      categories: post.data.tags,
-    })),
-    customData: '<language>zh-cn</language>',
-  });
+  return feedResponse(summaryFeed, await Promise.all(posts.map((post) => postItem(post))));
 }

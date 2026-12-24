@@ -11,6 +11,7 @@ import { nav, features, isNavActive, site } from '@/config';
 import type { NavItem } from '@/config';
 import { getPublishedPosts } from '@/lib/posts';
 import { hasEnglishPage, sitePath } from '@/lib/locale';
+import RssIcon from './RssIcon.astro';
 
 const pathname = sitePath(Astro.url.pathname);
 
@@ -20,6 +21,7 @@ const visibleNav = nav.filter((item) => {
   if (item.href === '/write/') return false;
   return true;
 });
+if (features.rss) visibleNav.push({ href: '/rss/', title: 'RSS 订阅' });
 
 // 最新三篇文章（抽屉里展示）
 const latest = (await getPublishedPosts()).slice(0, 3);
@@ -59,6 +61,7 @@ const showLang = hasEnglishPage(pathname);
               class={`m3-navlink ${active ? 'is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
             >
+              {item.href === '/rss/' && <RssIcon />}
               {item.title}
             </a>
           );
@@ -139,6 +142,7 @@ const showLang = hasEnglishPage(pathname);
           href={item.href}
           class={`m3-drawer__link ${isNavActive(item, pathname) ? 'is-active' : ''}`}
         >
+          {item.href === '/rss/' && <RssIcon />}
           {item.title}
         </a>
       ))
@@ -176,6 +180,15 @@ const showLang = hasEnglishPage(pathname);
 </aside>
 
 <style>
+  .m3-drawer__link { gap: 8px; }
+  @media (max-width: 424px) {
+    .m3-topbar__inner { padding-inline: 8px; }
+    .m3-brand { padding: 0; white-space: nowrap; }
+    .m3-brand .m3-accent-bar { display: none; }
+  }
+  @media (max-width: 375px) {
+    .m3-brand span { display: none; }
+  }
   /* 明暗图标：亮色显示月亮（点了去暗色），暗色显示太阳 */
   .m3-icon-sun { display: none; }
   :global(html.dark) .m3-icon-sun { display: block; }

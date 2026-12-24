@@ -1,0 +1,72 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import FeedRow from '../../components/FeedRow.astro';
+import { features } from '@/config';
+import { getPublishedPosts } from '@/lib/posts';
+import { getMoments } from '@/lib/moments';
+import { categoryFeeds, extraFeeds, fullFeed, momentsFeed, summaryFeed } from '@/lib/feeds';
+
+const posts = await getPublishedPosts();
+const categories = categoryFeeds.map((feed) => ({
+  feed, count: posts.filter((post) => post.data.category === feed.category).length,
+})).sort((a, b) => b.count - a.count);
+---
+
+<BaseLayout
+  title="RSS 订阅"
+  description="用你喜欢的阅读器关注文章和动态。"
+  feeds={extraFeeds}
+  rail="left"
+>
+  <div class="m3-stack" id="rss-feeds">
+    <section class="m3-card feed-group">
+      <h2><span class="m3-accent-bar" aria-hidden="true"></span>订阅博客</h2>
+      <p>复制下方地址，在 NetNewsWire、Feedly 等阅读器中选择“添加订阅”并粘贴。点击地址可查看 XML。</p>
+      <FeedRow
+        id="summary" feed={summaryFeed} label="文章摘要" primary
+        detail="接收新文章的标题、简介和原文链接。"
+      />
+      <FeedRow
+        id="full" feed={fullFeed} label="文章全文"
+        detail="直接在阅读器中阅读。互动功能和受保护的内容请到原文查看。"
+      />
+      {features.moments && (
+        <FeedRow
+          id="moments" feed={momentsFeed} label="动态"
+          detail={getMoments().length ? '只接收日常短文和配图。' : '还没有动态，可以先订阅，等第一条更新。'}
+        />
+      )}
+    </section>
+
+    <section class="m3-card feed-group">
+      <h2><span class="m3-accent-bar" aria-hidden="true"></span>按分类订阅</h2>
+      <p>每个分类只收录该分类的文章摘要。已订阅全部文章的读者无需重复添加。</p>
+      {categories.map(({ feed, count }) => (
+        <FeedRow id={feed.category} feed={feed} label={feed.category} count={count} />
+      ))}
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .feed-group { padding: 24px clamp(18px, 3vw, 32px) 6px; }
+  .feed-group h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: var(--m3-type-title-lg);
+    font-weight: 650;
+  }
+  .feed-group > p {
+    margin: 10px 0 4px;
+    color: var(--m3-on-surface-variant);
+    font: var(--m3-type-body-md);
+    line-height: 1.75;
+  }
+  /* 窄屏没有右侧留白，把悬浮按钮移到页末，避免遮住复制操作。 */
+  @media (max-width: 1023px) {
+    :global(body:has(#rss-feeds) #live2d-root),
+    :global(body:has(#rss-feeds) #btn-live2d) { display: none; }
+    :global(body:has(#rss-feeds) #float-group) { position: static; padding: 0 16px 20px; }
+  }
+</style>

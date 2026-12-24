@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MomentsTimeline from '../components/moments/MomentsTimeline.astro';
 import { features } from '@/config';
+import { momentsFeed } from '@/lib/feeds';
 
 if (!features.moments && import.meta.env.PROD) {
   return Astro.redirect('/404');
@@ -12,7 +13,11 @@ if (!features.moments && import.meta.env.PROD) {
   title="动态"
   description="零碎的日常与想法，不一定成文。改 JSON → 重新构建即可发布。"
   kind="page"
+  feeds={[momentsFeed]}
   banner={{ title: '动态', sub: '零碎的日常与想法，不一定成文。' }}
 >
-  <MomentsTimeline />
+  <div class="m3-stack">
+    {features.rss && <a class="m3-btn m3-btn--tonal" href="/rss/#moments">订阅动态</a>}
+    <MomentsTimeline />
+  </div>
 </BaseLayout>

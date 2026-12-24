@@ -4,6 +4,8 @@
  * 社交图标已移到左栏名片，这里不再重复。
  */
 import { site, nav, features } from '@/config';
+import { summaryFeed } from '@/lib/feeds';
+import RssIcon from './RssIcon.astro';
 
 const year = new Date().getFullYear();
 const links = nav.filter((n) => n.href !== '/write/');
@@ -19,7 +21,8 @@ const links = nav.filter((n) => n.href !== '/write/');
     <nav class="m3-footer__links" aria-label="页脚导航">
       {links.map((n) => <a href={n.href}>{n.title}</a>)}
       {features.search && <a href="/search/">搜索</a>}
-      {features.rss && <a href="/rss.xml">RSS</a>}
+      {features.rss && <a href="/rss/" class="rss-link"><RssIcon />RSS 订阅</a>}
+      {features.rss && <a href={summaryFeed.path} type="application/rss+xml" aria-label="打开 RSS 摘要源">XML</a>}
     </nav>
 
     <div class="m3-footer__copy">
@@ -39,6 +42,7 @@ const links = nav.filter((n) => n.href !== '/write/');
 </footer>
 
 <style>
+  .rss-link { display: inline-flex; align-items: center; gap: 5px; }
   .m3-footer__copy a { color: inherit; }
   .m3-footer__copy a:hover { color: var(--m3-primary); }
 </style>

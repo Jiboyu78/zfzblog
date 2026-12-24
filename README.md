@@ -28,7 +28,8 @@ npm run preview
 | `npm test` | 使用 Node 测试文章处理、写作台导入导出、翻译和链接校验 |
 | `npm run build` | 依次生成静态站点、分享图、英文页面和 Pagefind 索引 |
 | `npm run check:links` | 根据 `dist/` 检查站内链接、页面锚点和 HTML 引用的资源 |
-| `npm run verify` | 顺序执行类型检查、单元测试、生产构建和链接检查 |
+| `npm run check:rss` | 核对构建后的订阅源、文章页、分类和动态锚点 |
+| `npm run verify` | 顺序执行类型检查、单元测试、生产构建、链接和 RSS 检查 |
 | `npm run test:browser` | 为已有的 `dist/` 启动临时预览，使用 Chromium 测试搜索、换肤、语言切换和写作台 |
 | `npm run shots` | 对已启动的本地站点截图，默认写入 `shots/` |
 
@@ -73,6 +74,21 @@ draft: true
 - `/write/` 用本机浏览器保存草稿，通过 Marked 和 DOMPurify 预览 Markdown，导出时保留原始正文。自定义容器、注音、交互答题等扩展语法请在 Astro 页面验证。
 - `/admin/` 使用 Sveltia CMS 管理 GitHub 上的内容，仓库、分支和 OAuth 代理配置在 [public/admin/config.yml](public/admin/config.yml)。
 - 文章摘要按词频与句子位置抽取，相关推荐按 TF-IDF 余弦相似度排序并用标签补足。两者均在本地计算。评论使用 Giscus。
+
+## RSS 订阅
+
+在[订阅页](https://zfzblog.pages.dev/rss/)复制需要的地址，粘贴到阅读器的“添加订阅”中。中文和英文页面共用中文订阅源。
+
+| 订阅地址 | 内容 |
+| --- | --- |
+| [`/rss.xml`](https://zfzblog.pages.dev/rss.xml) | 全部文章摘要，兼容已有订阅 |
+| [`/rss/full.xml`](https://zfzblog.pages.dev/rss/full.xml) | 文章全文，保留代码、图片和绝对链接，数学公式使用 TeX |
+| [`/rss/moments.xml`](https://zfzblog.pages.dev/rss/moments.xml) | 独立的动态时间线，链接定位到对应动态 |
+| `/rss/oi.xml`、`/rss/ai.xml`、`/rss/engineering.xml`、`/rss/essays.xml`、`/rss/contests.xml` | OI、AI、工程、随笔、比赛的文章摘要，空分类也可订阅 |
+
+正常发布文章后，Astro 会重新生成 XML。摘要优先使用 `description`，缺失时按站点摘要设置自动提取。含密码、加密区块或隐藏文字的文章只提供公开元数据和原文链接，请勿在标题、简介或标签中写入私密信息。修订时更新 `updatedDate`，保持文件路径和 `pubDate` 不变，阅读器可通过原文地址识别同一篇文章。
+
+订阅地址集中在 [src/lib/feeds.ts](src/lib/feeds.ts)，生成逻辑在 [src/lib/rss.ts](src/lib/rss.ts)。新增分类时为其分配一个稳定的英文路径。`features.rss` 控制导航入口和自动发现，关闭后已发布的地址仍可访问。`features.moments` 同时控制动态源。使用 `SKIP_TRANSLATE=1 npm run verify` 检查构建结果，使用 `npm run test:browser` 检查订阅页操作。
 
 ## 构建与发布
 

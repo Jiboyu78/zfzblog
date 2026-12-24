@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { preview } from 'astro';
 import { chromium } from 'playwright';
 import { readMarkdown } from '../src/editor/markdown.ts';
+import { features, site } from '../src/config/site.ts';
+import { extraFeeds, summaryFeed } from '../src/lib/feeds.ts';
 
 const server = process.env.BASE_URL ? null : await preview({
   server: { host: '127.0.0.1', port: 0 }, logLevel: 'error',
@@ -83,6 +85,40 @@ try {
   assert.equal(await page.inputValue('#f-body'), '');
   assert.equal(await page.evaluate(() => localStorage.getItem('editor:draft:current')), null);
   console.log('✓ 导入、导出、清空草稿');
+
+  if (features.rss) {
+    // 在隔离页面中模拟授权和拒绝，不写入运行测试的机器的系统剪贴板。
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        async writeText(text) {
+          if (document.documentElement.lang === 'en') throw new Error('Denied');
+          window.copiedFeed = text;
+        },
+      } });
+    });
+    await visit('/');
+    const discovery = page.locator('link[rel="alternate"][type="application/rss+xml"]');
+    assert.equal(await discovery.first().getAttribute('href'), summaryFeed.path);
+    await page.click('.m3-topbar__nav a[href="/rss/"]');
+    const feeds = [summaryFeed, ...extraFeeds];
+    await page.locator('#summary button').waitFor();
+    assert.equal(await discovery.count(), feeds.length);
+    for (const { path } of feeds) {
+      const row = page.locator('[data-feed]').filter({ has: page.locator(`a[href="${path}"]`) });
+      await row.locator('button').click();
+      await row.locator('[data-done]').waitFor();
+      assert.equal(await page.evaluate(() => window.copiedFeed), new URL(path, site.url).href);
+    }
+    await page.setViewportSize({ width: 360, height: 780 });
+    await visit('/en/');
+    await page.click('#mobile-menu-toggle');
+    await page.click('#mobile-drawer a[href="/en/rss/"]');
+    await page.click('#full button');
+    await page.locator('#full [data-manual]').waitFor();
+    assert.equal(await page.evaluate(() => String(window.getSelection())), site.url + '/rss/full.xml');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    console.log('✓ RSS 自动发现、订阅地址、移动端菜单和手动复制');
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

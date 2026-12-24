@@ -1,0 +1,132 @@
+---
+import { site } from '@/config';
+import type { Feed } from '@/lib/feeds';
+import RssIcon from './RssIcon.astro';
+
+interface Props {
+  id: string;
+  label: string;
+  feed: Feed;
+  detail?: string;
+  count?: number;
+  primary?: boolean;
+}
+
+const { id, label, feed, detail, count, primary = false } = Astro.props;
+const url = new URL(feed.path, site.url).href;
+---
+
+<div class="feed-row" id={id} data-feed>
+  <div class="feed-info">
+    <div class="feed-title">
+      {primary && <span class="feed-icon"><RssIcon /></span>}
+      <h3 id={`label-${id}`}>{label}</h3>
+      {primary && <span class="recommended">推荐</span>}
+      {count !== undefined && <span class="feed-count">{count} 篇</span>}
+    </div>
+    {detail && <p>{detail}</p>}
+    <a class="feed-url" href={feed.path} type="application/rss+xml" title="打开 XML">
+      {url}
+    </a>
+  </div>
+  <button
+    type="button"
+    class:list={['m3-btn', primary ? 'm3-btn--filled' : 'm3-btn--tonal']}
+    aria-describedby={`label-${id}`}
+    hidden
+  >
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="8" y="8" width="13" height="13" rx="3" />
+      <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+    </svg>
+    <span aria-live="polite">
+      <span data-ready>复制地址</span>
+      <span data-done hidden>已复制</span>
+      <span data-manual hidden>请手动复制</span>
+    </span>
+  </button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-feed]').forEach((row) => {
+    const button = row.querySelector('button')!;
+    const link = row.querySelector('a')!;
+    const ready = button.querySelector<HTMLElement>('[data-ready]')!;
+    const done = button.querySelector<HTMLElement>('[data-done]')!;
+    const manual = button.querySelector<HTMLElement>('[data-manual]')!;
+    let timer: number;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      window.clearTimeout(timer);
+      try {
+        // 本地预览和英文页同样复制线上源地址。
+        await navigator.clipboard.writeText(link.textContent!.trim());
+        done.hidden = false;
+        manual.hidden = true;
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        done.hidden = true;
+        manual.hidden = false;
+      }
+      ready.hidden = true;
+      timer = window.setTimeout(() => {
+        ready.hidden = false;
+        done.hidden = manual.hidden = true;
+      }, 3000);
+    });
+  });
+</script>
+
+<style>
+  .feed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+    padding: 18px 0;
+    scroll-margin-top: 90px;
+  }
+  .feed-row ~ .feed-row { border-top: 1px solid var(--m3-outline-variant); }
+  .feed-row:target {
+    background: var(--m3-surface-container);
+    border-radius: var(--m3-shape-m);
+    box-shadow: 0 0 0 10px var(--m3-surface-container);
+  }
+  .feed-info { flex: 1 1 315px; min-width: 0; }
+  .feed-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .feed-icon { color: #ec781b; }
+  .feed-title h3 { font: var(--m3-type-title-md); font-weight: 600; }
+  .recommended {
+    padding: 2px 9px;
+    border-radius: var(--m3-shape-full);
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    font: var(--m3-type-label-md);
+  }
+  .feed-count, p { color: var(--m3-on-surface-variant); font: var(--m3-type-body-md); }
+  p { margin: 5px 0; line-height: 1.6; }
+  .feed-url {
+    display: inline-block;
+    margin-top: 3px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    user-select: all;
+    color: var(--m3-primary);
+    font: 13px/1.6 ui-monospace, monospace;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .feed-row [hidden] { display: none; }
+  .feed-row button { min-width: 130px; height: 44px; padding: 0 16px; }
+  @media (max-width: 560px), (min-width: 1024px) and (max-width: 1080px) {
+    .feed-row button { width: 100%; }
+  }
+  @media (max-width: 360px) {
+    .feed-url { font-size: 12px; }
+  }
+</style>

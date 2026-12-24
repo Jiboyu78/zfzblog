@@ -2,7 +2,8 @@
 import { getPublishedPosts } from '@/lib/posts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
-import { activeCategories } from '@/config';
+import { activeCategories, features } from '@/config';
+import { categoryFeeds } from '@/lib/feeds';
 
 export async function getStaticPaths() {
   const posts = await getPublishedPosts();
@@ -14,9 +15,10 @@ export async function getStaticPaths() {
 }
 
 const { posts, cat, cats } = Astro.props;
+const feeds = categoryFeeds.filter((feed) => feed.category === cat);
 ---
 
-<BaseLayout title={`${cat} 分类`} description={`共 ${posts.length} 篇文章`} kind="list">
+<BaseLayout title={`${cat} 分类`} description={`共 ${posts.length} 篇文章`} kind="list" feeds={feeds}>
   <div class="m3-stack">
     <nav class="m3-card m3-catbar" aria-label="分类筛选">
       <a href="/archive/" class="m3-catbar__chip">全部</a>
@@ -27,6 +29,9 @@ const { posts, cat, cats } = Astro.props;
           </a>
         ))
       }
+      {features.rss && feeds.map((feed) => (
+        <a class="m3-catbar__chip" href={`/rss/#${feed.category}`}>订阅本分类</a>
+      ))}
     </nav>
 
     <div class="m3-postlist">

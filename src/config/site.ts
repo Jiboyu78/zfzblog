@@ -186,7 +186,7 @@ export const features = {
   themeToggle: true,
   /** 站内统计（文章数/分类数/字数） */
   stats: true,
-  /** RSS */
+  /** RSS 入口及自动发现。保留已发布的订阅地址，避免中断现有订阅。 */
   rss: true,
   /** 公告栏 */
   announcement: false,
